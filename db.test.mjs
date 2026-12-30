@@ -38,12 +38,9 @@ test("RLS and revision checks in embedded PostgreSQL", async (t) => {
  insert into auth.users(id) values ('${first}'),('${other}');
  insert into auth.identities values ('${first}','google','a','{"email_verified":true,"email":"owner@example.invalid"}');`);
   await db.exec(readFileSync("migration.sql", "utf8"));
-  await db.exec(
-    readFileSync("enroll.sql", "utf8").replace(
-      "PASTE_VERIFIED_OWNER_UUID_HERE",
-      first,
-    ),
-  );
+  // Simulate the private beta owner's existing records without reading local enrollment data.
+  await db.exec(`insert into sanity_private.members values ('${first}','a');
+    insert into public.sanity_workspaces(owner_id) values ('${first}')`);
   await db.exec("set role anon");
   const read = () => db.query("select * from sanity_workspaces");
   const write = () =>
@@ -70,4 +67,42 @@ test("RLS and revision checks in embedded PostgreSQL", async (t) => {
   await assert.rejects(write, /Invalid revision/);
   await db.exec(`set test.jwt='{"app_metadata":{"provider":"email"}}'`);
   assert.equal((await read()).rows.length, 0);
+  await db.exec("reset role");
+  await db.exec(readFileSync("open-registration.sql", "utf8"));
+  const register = () => db.query("select public.ensure_sanity_workspace()");
+  await db.exec("set role anon");
+  await assert.rejects(register, /permission denied/);
+  await db.exec(`reset role; set role authenticated; set test.uid='${other}'`);
+  await assert.rejects(register, /Google sign-in required/);
+  await db.exec(`set test.jwt='{"app_metadata":{"provider":"google"}}'`);
+  await assert.rejects(register, /Verified Google account required/);
+  await db.exec(`reset role;
+    update auth.users set email='beta@example.invalid' where id='${other}';
+    insert into auth.identities values ('${other}','google','b','{"email_verified":false,"email":"beta@example.invalid"}');
+    set role authenticated`);
+  await assert.rejects(register, /Verified Google account required/);
+  await db.exec(
+    `reset role;update auth.identities set identity_data='{"email_verified":true,"email":"beta@example.invalid"}' where user_id='${other}';set role authenticated`,
+  );
+  await register();
+  await register();
+  const second = (await read()).rows;
+  assert.equal(second.length, 1);
+  assert.equal(second[0].owner_id, other);
+  assert.equal(second[0].revision, 0);
+  assert.deepEqual(second[0].items, []);
+  assert.equal(
+    (
+      await db.query(
+        `update sanity_workspaces set revision=2,change_id=gen_random_uuid() where owner_id='${first}' returning owner_id`,
+      )
+    ).rows.length,
+    0,
+  );
+  await db.exec(`set test.uid='${first}'`);
+  await register();
+  const original = (await read()).rows;
+  assert.equal(original.length, 1);
+  assert.equal(original[0].revision, 1);
+  assert.equal(original[0].owner_id, first);
 });

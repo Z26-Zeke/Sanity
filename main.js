@@ -252,12 +252,13 @@ function shiftWeek(n) {
   render();
 }
 function render() {
+  if (workspace) document.body.classList.remove("entry");
   if (!workspace) return;
   let f = by(focusId),
     pool = f ? desc(f.id) : data,
     of = (t) => pool.filter((a) => a.t === t);
   $("aside").innerHTML =
-    `<div class=logo><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="17" fill="#927aff"/><path d="M5 17Q11 11 18 17T31 17M7 23Q11 18 18 23T29 23" fill="none" stroke="white" stroke-width="2.5"/></svg>Sanity</div>${["Dashboard", "Tasks", "Goals", "Projects", "Calendar", "Kanban", "Graph"].map((k) => `<button class="${page === k ? "on" : ""}" data-action="go('${k}')">${icon(k)}${k === "Graph" ? "Graph view" : k}</button>`).join("")}<div class=label>Life domains<button aria-label="New domain" data-action="edit(0)">${icon("plus")}</button></div>${data
+    `<div class=logo>${mark}Sanity</div>${["Dashboard", "Tasks", "Goals", "Projects", "Calendar", "Kanban", "Graph"].map((k) => `<button class="${page === k ? "on" : ""}" data-action="go('${k}')">${icon(k)}${k === "Graph" ? "Graph view" : k}</button>`).join("")}<div class=label>Life domains<button aria-label="New domain" data-action="edit(0)">${icon("plus")}</button></div>${data
       .filter((a) => !a.t)
       .map(
         (a) =>
@@ -410,7 +411,7 @@ function search() {
 function settings() {
   show(
     heading("Workspace", "closeDialog()", "✕") +
-      '<p>Changes sync to your account.</p><button data-action="backup()">Export JSON</button><button data-action="importFile()">Import JSON</button><button data-action="legacy()">Import browser data</button><button data-action="logout()">Sign out</button><br><button class=danger data-action="clearAll()">Clear workspace</button>',
+      '<p>Changes sync to your account.</p><button data-action="backup()">Export JSON</button><button data-action="importFile()">Import JSON</button><button data-action="logout()">Sign out</button><br><button class=danger data-action="clearAll()">Clear workspace</button>',
   );
 }
 function clearAll() {
@@ -569,18 +570,6 @@ function restore(items) {
   save();
   go("Dashboard");
 }
-function legacy() {
-  const raw = localStorage.getItem("sanity1");
-  if (!raw)
-    return alert(
-      "No previous data in this browser. Use Import JSON for a file backup.",
-    );
-  try {
-    restore(JSON.parse(raw));
-  } catch {
-    alert("Invalid data. The original browser copy was preserved.");
-  }
-}
 function importFile() {
   const input = document.createElement("input");
   input.type = "file";
@@ -618,6 +607,28 @@ function persist() {
     );
   }
 }
+const mark = `<svg class="mark" viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke-width="10" stroke-linecap="round">
+<path pathLength="1" stroke="#66f3cc" d="M33 16 C7 31 13 39 24 48 S41 65 15 80"/>
+<path pathLength="1" stroke="#bcfff3" d="M57 16 C31 31 37 39 48 48 S65 65 39 80"/>
+<path pathLength="1" stroke="#37bede" d="M81 16 C55 31 61 39 72 48 S89 65 63 80"/>
+</svg>`;
+const googleIcon = `<svg viewBox="0 0 24 24" aria-hidden="true">
+<path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09Z"/>
+<path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z"/>
+<path fill="#FBBC05" d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.18a11 11 0 0 0 0 9.9Z"/>
+<path fill="#EA4335" d="M12 5.36c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.56 10.56 0 0 0 12 1a11 11 0 0 0-9.82 6.05l3.66 2.84C6.71 7.29 9.14 5.36 12 5.36Z"/></svg>`;
+const waves = Array.from(
+  { length: 36 },
+  (_, i) =>
+    `<path d="M-10 ${380 + i * 7} C370 ${-230 + i * 13} 735 ${860 - i * 9} 1210 ${250 + i * 9}"/>`,
+).join("");
+function entry(message, loading = false) {
+  document.body.classList.add("entry");
+  view.innerHTML = `<svg aria-hidden="true" class="currents" viewBox="0 0 1200 800" preserveAspectRatio="none" stroke="#7fffe9" stroke-opacity=".23" stroke-width=".8" fill="none">${waves}</svg>
+ <section class="welcome ${loading ? "loading" : ""}">${mark}<h1>Sanity</h1><p role="status"></p>${loading ? "" : "<button>Reload</button>"}</section>`;
+  $("article p").textContent = message;
+}
+
 function lock(message) {
   stopped = true;
   workspace = null;
@@ -628,9 +639,7 @@ function lock(message) {
   $("aside").replaceChildren();
   $("header").replaceChildren();
   status.remove();
-  view.innerHTML =
-    "<section class=hero><h1>Sanity</h1><p></p><button class=primary>Reload</button></section>";
-  $("article p").textContent = message;
+  entry(message);
   $("article button").onclick = () => location.reload();
 }
 async function logout() {
@@ -655,16 +664,21 @@ async function logout() {
 function gate(message) {
   lock(message);
   const button = $("article button");
-  button.textContent = "Continue with Google";
+  button.innerHTML = googleIcon + "Continue with Google";
   button.onclick = async () => {
-    const { error } = await auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: location.origin + "/Sanity/",
-        queryParams: { prompt: "select_account" },
-      },
-    });
-    if (error) gate("Sign-in failed. Please try again.");
+    entry("Connecting to Google…", true);
+    try {
+      const { error } = await auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: location.origin + "/Sanity/",
+          queryParams: { prompt: "select_account" },
+        },
+      });
+      if (error) throw error;
+    } catch {
+      gate("Sign-in failed. Please try again.");
+    }
   };
 }
 function denied() {
@@ -674,9 +688,7 @@ function denied() {
   )
     backup();
   localStorage.removeItem(key);
-  lock(
-    "This Google account has no workspace. Contact the workspace owner or sign out.",
-  );
+  lock("Workspace unavailable. Sign in with a verified Google account.");
   $("article button").textContent = "Sign out";
   $("article button").onclick = logout;
 }
@@ -697,10 +709,15 @@ async function sync() {
     if (sessionError || sessionData.session?.user.id !== owner)
       return lock("Session changed. Reload to continue.");
     const table = () => client.from("sanity_workspaces");
-    const result = await table()
-      .select("*")
-      .eq("owner_id", owner)
-      .maybeSingle();
+    const fetchWorkspace = () =>
+      table().select("*").eq("owner_id", owner).maybeSingle();
+    let result = await fetchWorkspace();
+    if (!result.error && !result.data && !stopped) {
+      const created = await client.rpc("ensure_sanity_workspace");
+      if (created.status === 403) return denied();
+      if (created.error) throw created.error;
+      result = await fetchWorkspace();
+    }
     if (stopped || modal.open) return;
     if ([401, 403].includes(result.status) || (!result.error && !result.data))
       return denied();
@@ -772,7 +789,7 @@ async function sync() {
       const out = document.createElement("button");
       out.textContent = "Sign out";
       out.onclick = logout;
-      view.append(out);
+      $(".welcome").append(out);
     }
   } finally {
     busy = false;
@@ -789,7 +806,8 @@ async function start() {
   const {
     data: { session },
   } = await auth.getSession();
-  if (!session) return gate("Sign in to open your workspace.");
+  if (!session)
+    return gate("Your tasks, goals, and calendar in one private workspace.");
   owner = session.user.id;
   expires = session.expires_at;
   key = "sanity-workspace-v1:" + owner;
@@ -812,18 +830,6 @@ async function start() {
   if (stopped) return;
   render();
   if (!navigator.onLine) note("Offline · Saved locally");
-  if (
-    localStorage.getItem("sanity1") &&
-    !localStorage.getItem(key + ":reviewed")
-  ) {
-    if (
-      confirm(
-        "Previous Sanity data found. Review import now? You can also import in Workspace settings.",
-      )
-    )
-      legacy();
-    localStorage.setItem(key + ":reviewed", "1");
-  }
   addEventListener("online", sync);
   addEventListener("offline", () => note("Offline · Saved locally"));
   setInterval(() => {
@@ -854,7 +860,7 @@ function dispatch(event, attr) {
     removeItem,
     logout,
     backup,
-    legacy,
+
     importFile,
     closeDialog: () => modal.close(),
     schedule: (k) => {
@@ -907,6 +913,7 @@ document.addEventListener("drop", (e) => {
   }
 });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js");
+entry("Opening your workspace…", true);
 navigator.locks.request(
   "sanity-editor",
   { ifAvailable: true },

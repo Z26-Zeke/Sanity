@@ -56,8 +56,14 @@ test("login, task, goal, calendar and offline shell", async (t) => {
       },
     ],
   };
+  let registrations = 0;
   await page.route("https://*.supabase.co/**", async (route) => {
     const req = route.request();
+    if (req.url().endsWith("/rpc/ensure_sanity_workspace")) {
+      registrations++;
+      return route.fulfill({ status: 204 });
+    }
+    if (!registrations) return route.fulfill({ json: [] });
     if (req.method() === "PATCH") row = { ...row, ...req.postDataJSON() };
     await route.fulfill({ json: req.method() === "GET" ? [row] : row });
   });
@@ -65,6 +71,12 @@ test("login, task, goal, calendar and offline shell", async (t) => {
     page.getByRole("button", { name, exact: true }).first().click();
   await page.goto(url);
   await page.getByText("Continue with Google").waitFor();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    const card = await page.locator(".welcome").boundingBox();
+    assert.ok(Math.abs(card.x + card.width / 2 - width / 2) < 1);
+    assert.ok(Math.abs(card.y + card.height / 2 - 425) < 1);
+  }
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await page.evaluate(
     (id) =>
@@ -130,5 +142,6 @@ test("login, task, goal, calendar and offline shell", async (t) => {
     await page.evaluate(() => localStorage.getItem("sanity-auth-v1")),
     null,
   );
+  assert.equal(registrations, 1);
   assert.deepEqual(errors, []);
 });

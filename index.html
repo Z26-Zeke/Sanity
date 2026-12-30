@@ -9,7 +9,7 @@
   />
   <meta name="referrer" content="no-referrer" /><meta
     name="theme-color"
-    content="#191a30"
+    content="#061b25"
   /><link rel="manifest" href="./manifest.webmanifest" /><link
     rel="apple-touch-icon"
     href="./icon-192.png"
@@ -716,13 +716,146 @@
         animation: none;
       }
     }
+    body.entry {
+      background: #061b25;
+      color: white;
+    }
+    .entry aside,
+    .entry header {
+      display: none;
+    }
+    .entry main {
+      margin: 0;
+    }
+    .entry article {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: 24px;
+      max-width: none;
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+    }
+    .entry article:before {
+      content: "";
+      position: absolute;
+      inset: -26%;
+      z-index: -2;
+      background:
+        radial-gradient(ellipse at 18% 26%, #10867e, transparent 40%),
+        radial-gradient(ellipse at 87% 73%, #176a9a, transparent 44%),
+        radial-gradient(ellipse at 54% 96%, #064849, transparent 45%);
+      animation: tide 16s ease-in-out infinite alternate;
+    }
+    @keyframes tide {
+      from {
+        transform: translate(-7%, -5%) rotate(-9deg);
+      }
+      to {
+        transform: translate(8%, 4%) rotate(10deg);
+      }
+    }
+    .entry .currents {
+      position: absolute;
+      width: 125%;
+      height: 100%;
+      z-index: -1;
+      animation: float 13s ease-in-out infinite alternate;
+    }
+    @keyframes float {
+      from {
+        transform: translateX(-8%) scaleY(0.92);
+      }
+      to {
+        transform: translateX(8%) scaleY(1.08);
+      }
+    }
+    .welcome {
+      width: min(410px, 100%);
+      text-align: center;
+      border: 1px solid #ddffff30;
+      background: linear-gradient(145deg, #10313ad9, #061927e6);
+      box-shadow:
+        0 26px 90px #00132270,
+        inset 0 1px #ffffff0d;
+      backdrop-filter: blur(24px);
+      border-radius: 30px;
+      padding: 46px clamp(22px, 5vw, 46px);
+    }
+    .welcome .mark {
+      width: 84px;
+      height: 84px;
+      filter: drop-shadow(0 6px 18px #33ffcd44);
+    }
+    .mark path {
+      stroke-dasharray: 1;
+      animation: draw 0.95s ease-out both;
+    }
+    .mark path + path {
+      animation-delay: 0.13s;
+    }
+    .loading .mark path {
+      animation: draw 1.15s ease-in-out infinite alternate;
+    }
+    @keyframes draw {
+      from {
+        stroke-dashoffset: 1;
+      }
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+    .welcome h1 {
+      font-size: 44px;
+      letter-spacing: -2px;
+      margin: 4px 0 12px;
+      font-weight: 650;
+    }
+    .welcome p {
+      font-size: 16px;
+      color: #c3d9df;
+      line-height: 1.55;
+      text-wrap: balance;
+    }
+    .welcome button {
+      background: white;
+      color: #142631;
+      font-size: 16px;
+      border-radius: 14px;
+      min-height: 52px;
+      width: 100%;
+      font-weight: 600;
+      margin-top: 32px;
+      gap: 12px;
+      transition: transform 0.2s;
+    }
+    .welcome button:hover {
+      background: #e6fff9;
+      transform: translateY(-2px);
+    }
+    .welcome button:focus-visible {
+      outline: 3px solid #67ffe0;
+      outline-offset: 5px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .entry article:before,
+      .entry .currents,
+      .mark path,
+      .loading .mark path {
+        animation: none;
+      }
+    }
   </style>
-  <div id="shade" data-action="menu()"></div>
-  <aside></aside>
-  <main>
-    <header></header>
-    <article></article>
-  </main>
-  <dialog></dialog>
-  <script defer src="./app.js"></script>
+  <body class="entry">
+    <div id="shade" data-action="menu()"></div>
+    <aside></aside>
+    <main>
+      <header></header>
+      <article></article>
+    </main>
+    <dialog></dialog>
+    <script defer src="./app.js"></script>
+  </body>
 </html>

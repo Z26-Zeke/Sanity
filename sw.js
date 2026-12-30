@@ -1,4 +1,4 @@
-const version = "sanity-shell-4a808a842391bc82d810";
+const version = "sanity-shell-e9772af4db2e48a399ce";
 const files = [
   "/Sanity/",
   "/Sanity/app.js",
