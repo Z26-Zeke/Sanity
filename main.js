@@ -1,0 +1,928 @@
+const $ = (s) => document.querySelector(s),
+  modal = $("dialog"),
+  view = $("article"),
+  esc = (s) =>
+    String(s ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll('"', "&quot;");
+const paths = {
+  Dashboard: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  Tasks: "M3 6l2 2 4-5 M12 6h9 M3 16l2 2 4-5 M12 16h9",
+  Projects: "M3 5h7l2 3h9v12H3z",
+  Goals:
+    "M21 12a9 9 0 1 1-9-9 M17 12a5 5 0 1 1-5-5 M12 12l9-9 M16 8V4l4-3v4h3l-4 3z",
+  Kanban: "M3 4h18v16H3z M9 4v16 M15 4v16",
+  Graph:
+    "M9 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M2 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M16 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M10 8l-4 7 M14 8l4 7 M8 18h8",
+  Calendar: "M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6",
+  menu: "M3 5h18 M3 12h18 M3 19h18",
+  book: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+  heart: "M12 21L3 12C-2 4 8 0 12 7 16 0 26 4 21 12Z",
+  work: "M3 7h18v13H3z M9 7V4h6v3 M3 12q9 4 18 0 M12 12v3",
+  coin: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M15 8h-5a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H9 M12 6v12",
+  plus: "M5 12h14 M12 5v14",
+  check: "M6 12l4 4 8-9",
+};
+const icon = (k) =>
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+  paths[k] +
+  '"/></svg>';
+function art() {
+  let seed = 12,
+    rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let trees = "";
+  for (let i = 0; i < 145; i++) {
+    let x = rand() * 720,
+      y = 190 - 39 * Math.cos((x - 735) / 100) - x * 0.02,
+      h = (5 + rand() ** 3 * 48) * (x / 720 + 0.2);
+    trees +=
+      '<path transform="translate(' +
+      x +
+      " " +
+      y +
+      ") scale(" +
+      h / 60 +
+      ')" d="M0 -60L-9 -35H-5L-13 -20H-8L-16 0H16L8 -20H13L5 -35H9Z"/>';
+  }
+  return `<svg viewBox="0 0 720 200" preserveAspectRatio="none"><defs><linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".5" stop-color="white"/></linearGradient><mask id="m"><rect width="720" height="200" fill="url(#fade)"/></mask></defs><g mask="url(#m)"><circle cx="493" cy="91" r="51" fill="#fff3d9"/><path fill="#c1b6fa" d="M0 170L166 107 222 123 317 72 369 97 409 88 519 126 640 46 720 75V200H0Z"/><path fill="#a297ed" d="M0 190L191 128 260 142 356 101 490 150 629 84 667 91 720 63V200H0Z"/><path fill="#8679dd" d="M0 170Q170 109 320 148T526 146L720 88V200H0Z"/><path fill="#6459bc" d="M0 200Q150 139 316 171T554 158L720 115V200Z"/><g fill="#413b89">${trees}<path d="M0 200Q118 132 303 191T604 163L720 131V200Z"/></g><path stroke="#6656af" fill="none" stroke-width="1.6" d="M340 43q6 0 8 5 2-6 9-7m17 17q4 0 6 4 2-5 7-5m-78 4q4 0 6 4 2-5 7-6"/></g></svg>`;
+}
+const dateKey = (d) =>
+    [
+      d.getFullYear(),
+      String(d.getMonth() + 1).padStart(2, "0"),
+      String(d.getDate()).padStart(2, "0"),
+    ].join("-"),
+  day = (key, n = 0) => {
+    let d = new Date(key + "T12:00");
+    d.setDate(d.getDate() + n);
+    return d;
+  };
+let today = dateKey(new Date()),
+  selected = today,
+  page = "Dashboard",
+  focusId = 0;
+const colors = [
+    "#7656e5",
+    "#148e78",
+    "#3876db",
+    "#d5772b",
+    "#d85888",
+    "#7358db",
+  ],
+  symbols = ["book", "heart", "work", "coin", "heart", "Goals"],
+  statuses = ["To do", "In progress", "Done"],
+  types = ["Domain", "Goal", "Project", "Task", "Subtask"];
+let data = [];
+const by = (id) => data.find((a) => a.id === +id),
+  children = (id) => data.filter((a) => a.p === id),
+  desc = (id) => children(id).flatMap((a) => [a, ...desc(a.id)]),
+  domain = (a) => (a?.p ? domain(by(a.p)) : a || {}),
+  color = (a) => a?.color || (a?.p ? color(by(a.p)) : null) || colors[0],
+  tasks = () => data.filter((a) => a.t >= 3),
+  done = (a) => (a.t === 1 ? a.count >= a.target : a.status === 2),
+  menu = () => document.body.classList.toggle("open");
+function go(to, id = 0) {
+  page = to;
+  focusId = id;
+  document.body.classList.remove("open");
+  modal.close();
+  render();
+  scrollTo(0, 0);
+}
+function save() {
+  modal.close();
+  persist();
+  render();
+}
+function adjust(id, n) {
+  let a = by(id);
+  let old = 100 - (100 * a.count) / a.target;
+  a.count = Math.min(a.target, Math.max(0, a.count + n));
+  save();
+  document.querySelectorAll(".tank").forEach((el) => {
+    if (
+      +el.nextElementSibling.dataset.action.split(",")[1].split(")")[0] === id
+    )
+      el.style.setProperty("--old", old + "%");
+  });
+}
+function move(id, status) {
+  let a = by(id);
+  a.status = +status;
+  if (a.status === 2) desc(id).forEach((b) => (b.status = 2));
+  else if (by(a.p)?.t === 3 && done(by(a.p))) by(a.p).status = 1;
+  save();
+}
+const list = (items, fn) =>
+    items.map((x) => fn(x)).join("") || "<p class=empty>Nothing here yet.</p>",
+  track = (a, n) =>
+    `<div class=track style="--c:${color(a)}"><i style="width:${n}%"></i></div>`;
+function row(a) {
+  let d = domain(a),
+    sub = children(a.id);
+  return `<div class=row><button aria-label="Toggle completion" class="check ${done(a) ? "done" : ""}" data-action="move(${a.id},${done(a) ? 0 : 2})">${done(a) ? icon("check") : ""}</button><button class=grow data-action="edit(${a.t},${a.id})">${esc(a.name)}<small>${[page !== "Dashboard" && page !== "Calendar" && a.date, [a.time, a.end].filter(Boolean).join(" – "), by(a.p)?.name, sub.length && sub.filter(done).length + "/" + sub.length + " subtasks"].filter(Boolean).map(esc).join(" · ")}</small></button>${d.t === 0 ? badge({ ...d, color: color(a) }) : ""}</div>`;
+}
+const badge = (d) =>
+  `<span class=tag style="--c:${color(d)}">${esc(d.name)}</span>`;
+function goal(a) {
+  const n = Math.round((a.count / a.target) * 100);
+  return `<div class=goal style="--c:${color(a)}">
+ <div class=tank style="--level:${n}%"><i></i><i></i><strong>${n}%</strong></div>
+ <button class=grow data-action="go('Goal',${a.id})">${esc(a.name)}<small>${done(a) ? "Completed · " : ""}${a.count} / ${a.target} ${esc(a.unit)}</small></button>
+ <button class=step aria-label="Decrease" data-action="adjust(${a.id},-1)" ${a.count ? "" : "disabled"}>−</button>
+ <button class=step aria-label="Increase" data-action="adjust(${a.id},1)" ${done(a) ? "disabled" : ""}>+</button></div>`;
+}
+let mode = "Week";
+function jump(key, next = "Day") {
+  selected = key;
+  mode = next;
+  render();
+}
+function advance(n) {
+  const d = day(selected);
+  if (mode === "Day" || mode === "Week")
+    return shiftWeek(n * (mode === "Week" ? 7 : 1));
+  const date = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + n * (mode === "Year" ? 12 : 1));
+  d.setDate(
+    Math.min(date, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()),
+  );
+  jump(dateKey(d), mode);
+}
+function calendar() {
+  const d = day(selected),
+    year = d.getFullYear(),
+    month = d.getMonth();
+  const title =
+    mode === "Year"
+      ? year
+      : mode === "Day"
+        ? d.toDateString()
+        : d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const items = tasks().sort((a, b) =>
+    (a.time || "").localeCompare(b.time || ""),
+  );
+  const events = (k) => items.filter((a) => a.date === k);
+  function cell(date, mini = false) {
+    const k = dateKey(date),
+      arr = events(k);
+    return `<div class="cell ${k === today ? "now" : ""} ${date.getMonth() !== month && !mini && mode === "Month" ? "dim" : ""}">
+ <button data-action="jump('${k}')" style="--c:${arr.length ? color(arr[0]) : "transparent"}">${date.getDate()}</button>
+ ${mini ? "" : arr.map((a) => `<button class=event style="--c:${color(a)}" data-action="openItem(${a.id})">${done(a) ? "✓ " : ""}${a.time} ${a.end ? "– " + a.end : ""} ${esc(a.name)}</button>`).join("") + `<button aria-label="Schedule task" data-action="schedule('${k}')">+</button>`}</div>`;
+  }
+  const labels = "Mon Tue Wed Thu Fri Sat Sun".split(" ");
+  function monthly(m, mini) {
+    const first = new Date(year, m, 1),
+      offset = (first.getDay() + 6) % 7;
+    const size =
+      Math.ceil((offset + new Date(year, m + 1, 0).getDate()) / 7) * 7;
+    return (
+      '<div class="dates ' +
+      (mini ? "mini" : "") +
+      '">' +
+      labels.map((l) => "<b>" + (mini ? l[0] : l) + "</b>").join("") +
+      Array.from({ length: size }, (_, i) => {
+        const date = day(dateKey(first), i - offset);
+        return mini && date.getMonth() !== m ? "<div></div>" : cell(date, mini);
+      }).join("") +
+      "</div>"
+    );
+  }
+  let body;
+  if (mode === "Year")
+    body =
+      "<div class=cards>" +
+      Array.from({ length: 12 }, (_, m) => {
+        const first = new Date(year, m, 1);
+        return `<section><button data-action="jump('${dateKey(first)}','Month')">${first.toLocaleString("en", { month: "long" })}</button>${monthly(m, true)}</section>`;
+      }).join("") +
+      "</div>";
+  if (mode === "Month") body = monthly(month, false);
+  if (mode === "Week")
+    body =
+      '<div class="dates weekly">' +
+      labels
+        .map(
+          (l, i) =>
+            "<section><b>" +
+            l +
+            "</b>" +
+            cell(day(selected, i - ((d.getDay() + 6) % 7))) +
+            "</section>",
+        )
+        .join("") +
+      "</div>";
+  if (mode === "Day")
+    body =
+      list(events(selected), row) +
+      '<button class=link data-action="edit(3)">＋ Schedule task</button>';
+  return `<div class=box><div class="between controls"><div class=line><button data-action="advance(-1)">‹</button><h2>${title}</h2><button data-action="advance(1)">›</button></div><button data-action="jump(today,mode)">Today</button><div>${["Day", "Week", "Month", "Year"].map((m) => `<button class="${m === mode ? "primary" : ""}" data-action="jump(selected,'${m}')">${m}</button>`).join("")}</div></div>${body}</div>`;
+}
+
+function project(a) {
+  let arr = children(a.id),
+    n = arr.filter(done).length;
+  return `<div class=box><div class=between style="color:${color(a)}">${icon("Projects")}${domain(a).t === 0 ? badge(domain(a)) : ""}</div><button class=grow style="margin-top:10px;width:100%" data-action="go('Project',${a.id})">${esc(a.name)}<small>${n} of ${arr.length} tasks complete</small></button>${track(a, (100 * n) / (arr.length || 1))}</div>`;
+}
+
+const heading = (title, action, label) =>
+  `<div class=between><h2>${esc(title)}</h2><button class=link data-action="${action}">${label}</button></div>`;
+function agenda(full = false) {
+  let start = -(day(selected).getDay() + 6) % 7;
+  let arr = tasks()
+    .filter(
+      (a) => a.date === selected && (a.t === 3 || by(a.p)?.date !== selected),
+    )
+    .sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
+  return `<div class=box>${heading(full ? day(selected).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : selected === today ? "Today’s tasks" : day(selected).toDateString(), full ? "selected=today;render()" : "go('Tasks')", full ? "Today" : "View all →")}${full ? '<div class=between><button data-action="shiftWeek(-7)">‹ Previous</button><button data-action="shiftWeek(7)">Next ›</button></div>' : ""}<div class=week>${Array.from(
+    { length: 7 },
+    (_, i) => {
+      let d = day(selected, start + i);
+      return `<button class="${dateKey(d) === selected ? "active" : ""}" data-action="pick('${dateKey(d)}')">${d.toLocaleDateString("en-US", { weekday: "short" })}<b>${d.getDate()}</b></button>`;
+    },
+  ).join(
+    "",
+  )}</div>${list(arr, row)}<button class=link data-action="edit(3)">＋ Add task</button></div>`;
+}
+function shiftWeek(n) {
+  selected = dateKey(day(selected, n));
+  render();
+}
+function render() {
+  if (!workspace) return;
+  let f = by(focusId),
+    pool = f ? desc(f.id) : data,
+    of = (t) => pool.filter((a) => a.t === t);
+  $("aside").innerHTML =
+    `<div class=logo><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="17" fill="#927aff"/><path d="M5 17Q11 11 18 17T31 17M7 23Q11 18 18 23T29 23" fill="none" stroke="white" stroke-width="2.5"/></svg>Sanity</div>${["Dashboard", "Tasks", "Goals", "Projects", "Calendar", "Kanban", "Graph"].map((k) => `<button class="${page === k ? "on" : ""}" data-action="go('${k}')">${icon(k)}${k === "Graph" ? "Graph view" : k}</button>`).join("")}<div class=label>Life domains<button aria-label="New domain" data-action="edit(0)">${icon("plus")}</button></div>${data
+      .filter((a) => !a.t)
+      .map(
+        (a) =>
+          `<button class="${f === a ? "on" : ""}" data-action="go('Domain',${a.id})"><i class=dot style="--c:${color(a)}"></i>${esc(a.name)}</button>`,
+      )
+      .join(
+        "",
+      )}<div style="min-height:25px"></div><div class=profile><span class=avatar>S</span>Workspace<button aria-label="Workspace settings" data-action="settings()">•••</button></div>`;
+  $("header").innerHTML =
+    `<div class=line><button class=mobile data-action="menu()">${icon("menu")}</button><b>${page === "Dashboard" ? "Dashboard" : page === "Graph" ? "Graph view" : page}</b></div><div class=line><button aria-label="Search" data-action="search()">${icon("search")}</button><button class=primary data-action="edit(${page === "Goals" ? 1 : page === "Projects" ? 2 : 3},0,focusId)">${icon("plus")} New item</button></div>`;
+  let projects = "<div class=cards>" + list(of(2), project) + "</div>",
+    goals = list(of(1), goal),
+    rows = list(of(3), row);
+  if (page === "Dashboard") {
+    let arr = tasks().filter((a) => a.t === 3 && a.date === today && !done(a));
+    view.innerHTML = `<section class=hero>${art()}<div><span class=date>${day(today).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</span><h1>Welcome back!</h1><p>You have <b>${arr.length} task${arr.length === 1 ? "" : "s"}</b> left for today.</p></div></section><div class=grid>${agenda()}<div class=box>${heading("Goal progress", "go('Goals')", "View all →")}${list(
+      of(1)
+        .sort((a, b) => done(a) - done(b))
+        .slice(0, 4),
+      goal,
+    )}</div></div><div class=section>${heading("Projects", "go('Projects')", "View all →")}</div>${projects}`;
+  } else if (f) {
+    view.innerHTML =
+      `<div class=box>${heading(f.name, "edit(" + f.t + "," + f.id + ")", "Edit")}${f.p ? `<button class=link data-action="openItem(${f.p})">↑ ${esc(by(f.p).name)}</button>` : ""}${f.t === 1 ? goal(f) : ""}</div>` +
+      ["", "Goals", "Projects", "Tasks"]
+        .map((k, i) =>
+          i > f.t
+            ? `<div class=section>${heading(k, "edit(" + i + ",0,focusId)", "＋ Add")}</div>${i === 2 ? projects : "<div class=box>" + (i === 1 ? goals : rows) + "</div>"}`
+            : "",
+        )
+        .join("");
+  } else if (page === "Graph") graph();
+  else if (page === "Kanban")
+    view.innerHTML =
+      "<div class=cards>" +
+      statuses
+        .map(
+          (s, i) =>
+            `<section class=board data-column="${i}"><h2>${s}</h2>${list(
+              of(3).filter((a) => a.status === i),
+              (a) =>
+                `<div class=box draggable=true data-task="${a.id}"event.dataTransfer.setData('text/plain','${a.id}')">${domain(a).t === 0 ? badge(domain(a)) : ""}${row(a).replace(badge(domain(a)), "")}<select aria-label="Move task" data-change="move(${a.id},this.value)">${options(statuses, i)}</select></div>`,
+            )}</section>`,
+        )
+        .join("") +
+      "</div>";
+  else
+    view.innerHTML =
+      page === "Calendar"
+        ? calendar()
+        : page === "Projects"
+          ? projects
+          : "<div class=box>" + (page === "Goals" ? goals : rows) + "</div>";
+}
+function options(arr, v) {
+  return arr
+    .map(
+      (s, i) =>
+        `<option value="${i}" ${i === v ? "selected" : ""}>${s}</option>`,
+    )
+    .join("");
+}
+function show(html) {
+  modal.innerHTML = html;
+  if (!modal.open) modal.showModal();
+}
+function openItem(id) {
+  let a = by(id);
+  if (a.t < 3) go(types[a.t], id);
+  else edit(a.t, id);
+}
+function edit(t, id = 0, p = 0) {
+  let a = by(id) || { p, date: selected, status: 0 },
+    parents = data.filter((b) => (t === 4 ? b.t === 3 : b.t < t));
+  show(`<form>${heading(id ? "Edit " + types[t] : "Create new", "closeDialog()", "✕")}${id ? "" : `<label>Type<select data-change="edit(+this.value,0,${p})">${options(types, t)}</select></label>`}<label>Name<input required maxlength=100 name=title value="${esc(a.name)}" autofocus></label>
+${t ? `<label>Linked to<select name=parent required>${t === 4 ? '<option value="">Choose a task</option>' : "<option value=0>None</option>"}${parents.map((b) => `<option value="${b.id}" ${b.id === a.p ? "selected" : ""}>${types[b.t]} · ${esc(b.name)}</option>`).join("")}</select></label>` : `<label>Color<input style="height:48px" type=color name=color value="${a.color || colors[0]}"></label>`}
+${t === 1 || t === 2 ? `<label>Custom color<select name=shade><option value="">Inherit</option>${[...new Set([a.color, ...colors].filter(Boolean))].map((c) => `<option ${a.color === c ? "selected" : ""}>${c}</option>`).join("")}</select></label>` : ""}${t === 1 ? `<div class=line><label>Current<input type=number min=0 required name=count value="${a.count || 0}"></label><label>Target<input type=number min=1 required name=target value="${a.target || 10}"></label></div><label>Unit<input name=unit maxlength=32 placeholder="books, sessions…" value="${esc(a.unit)}"></label>` : ""}
+${t >= 3 ? `<div class=line><label>Date<input type=date name=date value="${esc(a.date)}"></label><label>Start<input type=time name=time value="${esc(a.time)}"></label><label>End<input type=time name=end value="${esc(a.end)}"></label></div><label>Status<select name=status>${options(statuses, a.status)}</select></label>` : ""}
+<div class=between>${id ? `<button type=button class=danger data-action="removeItem(${id})">Delete</button>` : "<span></span>"}<button class=primary>Save ${types[t].toLowerCase()}</button></div></form>${id && t === 3 ? `<div class=section>${heading("Subtasks", "edit(4,0," + id + ")", "＋ Add")}</div>${children(id).map(row).join("")}` : ""}${t === 4 && a.p ? `<button data-action="openItem(${a.p})">↑ Parent task</button>` : ""}`);
+  modal.querySelector("form button").type = "button";
+  $("form").onsubmit = (e) => {
+    e.preventDefault();
+    let v = Object.fromEntries(new FormData(e.target));
+    if (!v.title.trim()) return alert("Enter a name.");
+    if (
+      t === 1 &&
+      (!Number.isSafeInteger(+v.count) ||
+        !Number.isSafeInteger(+v.target) ||
+        +v.count > +v.target)
+    )
+      return alert("Current progress exceeds the target.");
+    if (v.end && (!v.time || v.end <= v.time))
+      return alert("Choose an end after the start.");
+    Object.assign(a, {
+      name: v.title.trim(),
+      id: id || newId(),
+      t,
+      p: +v.parent || 0,
+    });
+    if (t === 1 || t === 2) a.color = v.shade;
+    if (!t) Object.assign(a, { color: v.color, symbol: a.symbol || "Goals" });
+    if (t === 1)
+      Object.assign(a, { count: +v.count, target: +v.target, unit: v.unit });
+    if (!id) data.push(a);
+    if (t >= 3) {
+      Object.assign(a, { date: v.date, time: v.time, end: v.end });
+      move(a.id, v.status);
+    } else save();
+    if (t === 4) openItem(a.p);
+    else if (!id && t < 3) openItem(a.id);
+    else if (
+      !id &&
+      t === 3 &&
+      ![
+        "Dashboard",
+        "Tasks",
+        "Kanban",
+        "Calendar",
+        "Project",
+        "Goal",
+        "Domain",
+      ].includes(page)
+    )
+      go("Tasks");
+  };
+}
+function removeItem(id) {
+  let ids = [id, ...desc(id).map((b) => b.id)];
+  if (confirm("Delete this item and " + (ids.length - 1) + " linked items?")) {
+    data = data.filter((a) => !ids.includes(a.id));
+    go("Dashboard");
+    save();
+  }
+}
+function search() {
+  show(
+    heading("Search", "closeDialog()", "✕") +
+      '<input placeholder="Find anything…" autofocus><div id=results></div>',
+  );
+  $("dialog input").oninput = (e) =>
+    ($("#results").innerHTML = list(
+      data.filter((a) =>
+        a.name.toLowerCase().includes(e.target.value.toLowerCase()),
+      ),
+      (a) =>
+        `<div><button data-action="openItem(${a.id})">${types[a.t]} · ${esc(a.name)}</button></div>`,
+    ));
+  $("dialog input").dispatchEvent(new Event("input"));
+}
+function settings() {
+  show(
+    heading("Workspace", "closeDialog()", "✕") +
+      '<p>Changes sync to your account.</p><button data-action="backup()">Export JSON</button><button data-action="importFile()">Import JSON</button><button data-action="legacy()">Import browser data</button><button data-action="logout()">Sign out</button><br><button class=danger data-action="clearAll()">Clear workspace</button>',
+  );
+}
+function clearAll() {
+  if (confirm("Permanently erase ALL items, including your edits?")) {
+    data = [];
+    go("Dashboard");
+    save();
+  }
+}
+
+function graph() {
+  let nodes = "",
+    edges = "",
+    weight = (a) =>
+      Math.max(
+        1,
+        children(a.id).reduce((n, b) => n + weight(b), 0),
+      );
+  function branch(a, l, r, depth, x, y) {
+    let theta = (l + r) / 2,
+      X = Math.cos(theta) * depth * 158,
+      Y = Math.sin(theta) * depth * 135,
+      c = depth ? color(a) : "#292941",
+      radius = depth ? 17 - a.t * 2 : 25;
+    if (depth)
+      edges += `<path stroke="${c}" opacity=".46" stroke-width="2" d="M${x} ${y}L${X} ${Y}"/>`;
+    nodes += `<g data-id="${a.id}" transform="translate(${X} ${Y})" data-action="${depth ? "openItem(" + a.id + ")" : "go('Dashboard')"}"><title>${esc(a.name)}</title><circle r="${radius}" fill="${c}"/><text text-anchor="middle" y="${radius + 19}" font-size="14" font-weight="600" stroke="white" stroke-width="5" paint-order="stroke">${esc(a.name.length > 20 ? a.name.slice(0, 18) + "…" : a.name)}</text></g>`;
+    let left = l;
+    for (let b of children(a.id)) {
+      let right = left + ((r - l) * weight(b)) / weight(a);
+      branch(b, left, right, depth + 1, X, Y);
+      left = right;
+    }
+  }
+  branch({ id: 0, name: "Dashboard" }, -Math.PI / 2, 1.5 * Math.PI, 0, 0, 0);
+  view.innerHTML = `<div class=box><div class=between><p>Drag to pan · Select a node to open</p><div class=line><button id=out>−</button><button id=fit>Fit</button><button id=zoom>+</button></div></div><svg class=graph><g>${edges}${nodes}</g></svg></div>`;
+  let svg = $(".graph"),
+    b = svg.firstChild.getBBox(),
+    x,
+    y,
+    w,
+    h,
+    start;
+  function draw() {
+    svg.setAttribute("viewBox", [x, y, w, h].join(" "));
+  }
+  function zoom(k) {
+    x += (w * (1 - k)) / 2;
+    y += (h * (1 - k)) / 2;
+    w *= k;
+    h *= k;
+    draw();
+  }
+  $("#fit").onclick = () => {
+    x = b.x - 30;
+    y = b.y - 30;
+    w = b.width + 60;
+    h = b.height + 60;
+    draw();
+  };
+  $("#fit").click();
+  $("#zoom").onclick = () => zoom(0.75);
+  $("#out").onclick = () => zoom(1.3);
+  svg.onwheel = (e) => {
+    e.preventDefault();
+    zoom(e.deltaY > 0 ? 1.12 : 0.89);
+  };
+  svg.onpointerdown = (e) => {
+    if (e.target.closest("[data-id]")) return;
+    svg.setPointerCapture(e.pointerId);
+    start = [e.clientX, e.clientY, x, y];
+  };
+  svg.onpointermove = (e) => {
+    if (!start) return;
+    let k = Math.max(w / svg.clientWidth, h / svg.clientHeight);
+    x = start[2] - (e.clientX - start[0]) * k;
+    y = start[3] - (e.clientY - start[1]) * k;
+    draw();
+  };
+  svg.onlostpointercapture = () => (start = null);
+}
+import { createClient } from "@supabase/supabase-js";
+import { validate, decision } from "./model.js";
+const api = "https://dhpxhsxaabbxfdboinjj.supabase.co";
+// Keep the Supabase session and verifier. Google API tokens are unnecessary.
+const sessionStorageAdapter = {
+  getItem: (key) => localStorage.getItem(key),
+  removeItem: (key) => localStorage.removeItem(key),
+  setItem(key, value) {
+    if (key === "sanity-auth-v1") {
+      const session = JSON.parse(value);
+      delete session.provider_token;
+      delete session.provider_refresh_token;
+      value = JSON.stringify(session);
+    }
+    localStorage.setItem(key, value);
+  },
+};
+const client = createClient(
+  api,
+  "sb_publishable_xEAkXY9nYvlra61phhbUNQ_nt7T9-8S",
+  {
+    auth: {
+      storage: sessionStorageAdapter,
+      flowType: "pkce",
+      detectSessionInUrl: false,
+      storageKey: "sanity-auth-v1",
+    },
+  },
+);
+const auth = client.auth;
+let workspace,
+  owner,
+  key,
+  busy = false,
+  stopped = false,
+  expires = 0;
+const status = document.createElement("button");
+status.style.cssText =
+  "position:fixed;bottom:8px;right:12px;background:#edeafa;color:#49349a;z-index:2";
+status.onclick = () => sync();
+function note(message) {
+  status.textContent = message;
+}
+function newId() {
+  let id;
+  do {
+    id = crypto.getRandomValues(new Uint32Array(1))[0];
+  } while (!id || by(id));
+  return id;
+}
+function download(items) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([JSON.stringify(items)], { type: "application/json" }),
+  );
+  a.download = "sanity-" + Date.now() + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function backup() {
+  download(data);
+}
+function restore(items) {
+  validate(items);
+  if (
+    !confirm(
+      "Import " +
+        items.length +
+        " items? This replaces the workspace on all devices. Your current list will download first.",
+    )
+  )
+    return;
+  if (data.length) backup();
+  data = items;
+  save();
+  go("Dashboard");
+}
+function legacy() {
+  const raw = localStorage.getItem("sanity1");
+  if (!raw)
+    return alert(
+      "No previous data in this browser. Use Import JSON for a file backup.",
+    );
+  try {
+    restore(JSON.parse(raw));
+  } catch {
+    alert("Invalid data. The original browser copy was preserved.");
+  }
+}
+function importFile() {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".json";
+  input.onchange = async () => {
+    try {
+      if (input.files[0].size > 1500000) throw Error();
+      restore(JSON.parse(await input.files[0].text()));
+    } catch {
+      alert("Choose a valid Sanity JSON backup.");
+    }
+  };
+  input.click();
+}
+function store(next) {
+  validate(next.items);
+  localStorage.setItem(key, JSON.stringify(next));
+  workspace = next;
+}
+function persist() {
+  if (!workspace || stopped) return;
+  try {
+    store({
+      ...workspace,
+      items: structuredClone(data),
+      dirty: true,
+      change: crypto.randomUUID(),
+    });
+    note("Saved locally · Sync pending");
+    sync();
+  } catch {
+    data = structuredClone(workspace.items);
+    alert(
+      "Could not save. Check storage space and field values. Your last change was reverted.",
+    );
+  }
+}
+function lock(message) {
+  stopped = true;
+  workspace = null;
+  data = [];
+  modal.close();
+  modal.replaceChildren();
+  document.body.classList.remove("open");
+  $("aside").replaceChildren();
+  $("header").replaceChildren();
+  status.remove();
+  view.innerHTML =
+    "<section class=hero><h1>Sanity</h1><p></p><button class=primary>Reload</button></section>";
+  $("article p").textContent = message;
+  $("article button").onclick = () => location.reload();
+}
+async function logout() {
+  if (
+    workspace?.dirty &&
+    !confirm(
+      "Unsynced edits will be removed from this device. Download a copy and sign out?",
+    )
+  )
+    return;
+  if (workspace?.dirty) backup();
+  lock("Signing out…");
+  if (key) localStorage.removeItem(key);
+  try {
+    await auth.signOut({ scope: "local" });
+  } finally {
+    localStorage.removeItem("sanity-auth-v1");
+    localStorage.removeItem("sanity-auth-v1-code-verifier");
+    location.replace("/Sanity/");
+  }
+}
+function gate(message) {
+  lock(message);
+  const button = $("article button");
+  button.textContent = "Continue with Google";
+  button.onclick = async () => {
+    const { error } = await auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: location.origin + "/Sanity/",
+        queryParams: { prompt: "select_account" },
+      },
+    });
+    if (error) gate("Sign-in failed. Please try again.");
+  };
+}
+function denied() {
+  if (
+    workspace?.dirty &&
+    confirm("Access denied. Export pending local edits before locking?")
+  )
+    backup();
+  localStorage.removeItem(key);
+  lock(
+    "This Google account has no workspace. Contact the workspace owner or sign out.",
+  );
+  $("article button").textContent = "Sign out";
+  $("article button").onclick = logout;
+}
+function applyRemote(remote) {
+  store({ revision: remote.revision, items: remote.items, dirty: false });
+  data = structuredClone(remote.items);
+  if (!by(focusId)) {
+    focusId = 0;
+    if (["Goal", "Domain", "Project"].includes(page)) page = "Dashboard";
+  }
+  render();
+}
+async function sync() {
+  if (busy || stopped || !owner || !navigator.onLine || modal.open) return;
+  busy = true;
+  try {
+    const { data: sessionData, error: sessionError } = await auth.getSession();
+    if (sessionError || sessionData.session?.user.id !== owner)
+      return lock("Session changed. Reload to continue.");
+    const table = () => client.from("sanity_workspaces");
+    const result = await table()
+      .select("*")
+      .eq("owner_id", owner)
+      .maybeSingle();
+    if (stopped || modal.open) return;
+    if ([401, 403].includes(result.status) || (!result.error && !result.data))
+      return denied();
+    if (result.error) throw result.error;
+    const remote = result.data;
+    validate(remote.items);
+    if (!workspace || !workspace.dirty) {
+      if (workspace?.revision !== remote.revision) applyRemote(remote);
+    } else {
+      const action = decision(workspace, remote);
+      if (action === "conflict") {
+        note("Conflict · Tap to resolve");
+        if (
+          !confirm(
+            "Both devices changed. Download both versions now to choose one? Cancel keeps edits pending.",
+          )
+        )
+          return;
+        download(workspace.items);
+        download(remote.items);
+        if (
+          confirm(
+            "Use cloud version (" +
+              remote.items.length +
+              " items)? Cancel to review the local option.",
+          )
+        )
+          applyRemote(remote);
+        else if (
+          confirm(
+            "Replace cloud with local version (" +
+              workspace.items.length +
+              " items)?",
+          )
+        )
+          store({ ...workspace, revision: remote.revision });
+        else return;
+      }
+      if (action === "ack") applyRemote(remote);
+      if (workspace.dirty) {
+        const sent = workspace;
+        const update = await table()
+          .update({
+            items: sent.items,
+            revision: sent.revision + 1,
+            change_id: sent.change,
+          })
+          .eq("owner_id", owner)
+          .eq("revision", sent.revision)
+          .select("revision")
+          .maybeSingle();
+        if (stopped) return;
+        if (update.error || !update.data) throw Error();
+        store({
+          ...workspace,
+          revision: update.data.revision,
+          dirty: sent.change !== workspace.change,
+        });
+      }
+    }
+    note(workspace.dirty ? "Sync pending" : "Synced");
+  } catch {
+    if (stopped) return;
+    note("Sync failed · Retry");
+    if (!workspace) {
+      lock(
+        "Unable to load workspace. Check your connection and database setup.",
+      );
+      const out = document.createElement("button");
+      out.textContent = "Sign out";
+      out.onclick = logout;
+      view.append(out);
+    }
+  } finally {
+    busy = false;
+  }
+}
+async function start() {
+  const params = new URLSearchParams(location.search);
+  const code = params.get("code");
+  history.replaceState(null, "", "/Sanity/");
+  if (code) {
+    const { error } = await auth.exchangeCodeForSession(code);
+    if (error) return gate("Sign-in expired. Retry in this browser.");
+  }
+  const {
+    data: { session },
+  } = await auth.getSession();
+  if (!session) return gate("Sign in to open your workspace.");
+  owner = session.user.id;
+  expires = session.expires_at;
+  key = "sanity-workspace-v1:" + owner;
+  auth.onAuthStateChange((event, next) => {
+    if (stopped) return;
+    if (!next || next.user.id !== owner)
+      lock("Session ended. Reload to sign in.");
+    else expires = next.expires_at;
+  });
+  const raw = localStorage.getItem(key);
+  if (raw) {
+    workspace = JSON.parse(raw);
+    validate(workspace.items);
+    data = structuredClone(workspace.items);
+  }
+  document.body.append(status);
+  if (navigator.onLine) await sync();
+  else if (!workspace || expires <= Date.now() / 1000)
+    return lock("Connect to verify your session.");
+  if (stopped) return;
+  render();
+  if (!navigator.onLine) note("Offline · Saved locally");
+  if (
+    localStorage.getItem("sanity1") &&
+    !localStorage.getItem(key + ":reviewed")
+  ) {
+    if (
+      confirm(
+        "Previous Sanity data found. Review import now? You can also import in Workspace settings.",
+      )
+    )
+      legacy();
+    localStorage.setItem(key + ":reviewed", "1");
+  }
+  addEventListener("online", sync);
+  addEventListener("offline", () => note("Offline · Saved locally"));
+  setInterval(() => {
+    if (stopped) return;
+    if (expires <= Date.now() / 1000)
+      return lock("Reconnect to verify your session.");
+    if (!document.hidden && !status.textContent.startsWith("Conflict")) sync();
+  }, 15000);
+}
+function dispatch(event, attr) {
+  if (workspace && expires <= Date.now() / 1000)
+    return lock("Reconnect to verify your session.");
+  const target = event.target.closest("[data-" + attr + "]");
+  if (!target || !workspace || stopped) return;
+  const actions = {
+    go,
+    menu,
+    move,
+    edit,
+    adjust,
+    jump,
+    advance,
+    shiftWeek,
+    openItem,
+    search,
+    settings,
+    clearAll,
+    removeItem,
+    logout,
+    backup,
+    legacy,
+    importFile,
+    closeDialog: () => modal.close(),
+    schedule: (k) => {
+      selected = k;
+      edit(3);
+    },
+    pick: (k) => {
+      selected = k;
+      render();
+    },
+  };
+  const tokens = {
+    today,
+    mode,
+    selected,
+    focusId,
+    "this.value": +target.value,
+    "+this.value": +target.value,
+  };
+  const match = /^(\w+)\((.*)\)$/.exec(target.dataset[attr]);
+  if (!match || !Object.hasOwn(actions, match[1])) return;
+  const args = match[2]
+    ? match[2]
+        .split(",")
+        .map((value) =>
+          Object.hasOwn(tokens, value)
+            ? tokens[value]
+            : value.startsWith("'")
+              ? value.slice(1, -1)
+              : Number(value),
+        )
+    : [];
+  actions[match[1]](...args);
+}
+document.addEventListener("click", (e) => dispatch(e, "action"));
+document.addEventListener("change", (e) => dispatch(e, "change"));
+let dragging;
+document.addEventListener("dragstart", (e) => {
+  dragging = e.target.dataset.task;
+});
+document.addEventListener("dragend", () => (dragging = null));
+document.addEventListener("dragover", (e) => {
+  if (dragging) e.preventDefault();
+});
+document.addEventListener("drop", (e) => {
+  const column = e.target.closest("[data-column]");
+  if (column && dragging && workspace && by(dragging)?.t === 3) {
+    e.preventDefault();
+    move(+dragging, +column.dataset.column);
+  }
+});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js");
+navigator.locks.request(
+  "sanity-editor",
+  { ifAvailable: true },
+  async (lease) => {
+    if (!lease)
+      return lock("Sanity is open in another tab. Close it, then reload.");
+    try {
+      await start();
+    } catch {
+      lock("Could not open workspace. Check browser storage or reconnect.");
+    }
+    await new Promise((resolve) =>
+      addEventListener("pagehide", resolve, { once: true }),
+    );
+  },
+);
+addEventListener("pageshow", (e) => {
+  if (e.persisted) location.reload();
+});

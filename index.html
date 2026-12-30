@@ -1,186 +1,728 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Sanity · Life dashboard</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f7f8fc;color:#202337;font:14px "Segoe UI",Arial,sans-serif}button,input,select{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:8px;border-radius:8px;font-weight:500}button:hover{background:#efeff8;color:#644cd9}svg{width:19px;height:19px;flex:none}aside{position:fixed;inset:0 auto 0 0;width:224px;background:#191b2c;color:#c3c5d5;padding:30px 16px 18px;display:flex;flex-direction:column;overflow:auto;z-index:4}aside button{width:100%;justify-content:flex-start;padding:12px 15px;gap:14px;margin-bottom:3px}aside button:hover,aside .on{background:#333151;color:white}aside .on svg{color:#b29cff}.logo{font-size:25px;color:white;font-weight:700;letter-spacing:-1px;display:flex;align-items:center;gap:10px;padding:0 12px 32px}.logo svg{width:34px;height:34px}.label{font-size:10.5px;text-transform:uppercase;letter-spacing:1.4px;font-weight:650;color:#9396ae;margin:24px 12px 10px;display:flex;align-items:center;justify-content:space-between}.label button{width:auto;padding:3px;margin:0}.dot{width:9px;height:9px;display:inline-block;border-radius:50%;background:var(--c);margin:0 5px;flex:none}.profile{margin-top:auto;border-top:1px solid #343648;padding:18px 10px 0;display:flex;align-items:center;gap:10px;color:white}.profile button{width:auto;margin-left:auto;padding:5px}.avatar{border-radius:50%;background:#dcd7ff;color:#524195;padding:10px;font-weight:600}main{margin-left:224px}header,.line,.row,.between{display:flex;align-items:center;gap:10px}header,.between{justify-content:space-between}header{padding:14px 4%;background:white;border-bottom:1px solid #e7e8f0}header b{font-size:16px}.primary{background:#7055e8;color:white;padding:10px 16px}.primary:hover{background:#5840c3;color:white}article{max-width:1420px;padding:26px 4% 60px;margin:auto}.hero{position:relative;overflow:hidden;border-radius:18px;background:linear-gradient(108deg,#eeebff,#dcd4ff);padding:30px 32px;margin-bottom:24px}.hero svg{position:absolute;right:0;bottom:0;width:63%;height:100%}.hero div{position:relative}.date{color:#6252b2;font-weight:600;font-size:13px}h1{font-size:clamp(26px,2.4vw,36px);letter-spacing:-1.1px;margin:9px 0}p{margin:0;color:#60637d;line-height:1.6}.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:22px;align-items:start}.box{background:white;border:1px solid #e6e7f0;box-shadow:0 2px 4px #26204d04;border-radius:16px;padding:20px 22px;min-width:0}h2{font-size:18px;margin:0;letter-spacing:-.45px}.link{font-size:13px;color:#6a51db;padding:5px}.week{display:flex;justify-content:space-between;margin:18px 0 8px;gap:3px}.week button{flex:1;flex-direction:column;font-size:12px;color:#777990;padding:9px 0;gap:5px;border-radius:11px}.week b{font-size:15px;color:#25283a}.week .active,.week .active b{background:#7359ec;color:white}.row{border-bottom:1px solid #eff0f5;min-height:65px;padding:12px 0}.row:last-child{border:0}.grow{flex:1;min-width:0;text-align:left;justify-content:flex-start;padding:4px 0;display:block;overflow-wrap:anywhere;font-weight:600}.grow:hover{background:none}small{display:block;font-size:12px;color:#808399;margin-top:5px;font-weight:400}.check{border:1.6px solid #bcbfd0;border-radius:50%;padding:0;width:20px;height:20px;flex:none}.done{background:#7358e8;color:white;border:0}.done+.grow{text-decoration:line-through;color:#9295a6}.tag,.badge{color:var(--c);background:color-mix(in srgb,var(--c) 11%,white);border-radius:6px;font-size:12px;padding:4px 8px;font-weight:600}.badge{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;flex:none}.goal{padding:17px 0;border-bottom:1px solid #eff0f5}.goal:last-child{border:0}.track{height:7px;background:#eef0f6;border-radius:8px;overflow:hidden;margin-top:11px}.track i{display:block;height:100%;background:var(--c);border-radius:8px}.step{border:1px solid #e4e4ef;width:28px;height:28px;padding:0;font-size:18px;color:#61657e}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.section{margin:26px 0 14px}.cards .box{padding:17px}.board{background:#edeff6;padding:12px;border-radius:14px;min-width:0}.board .box{margin-top:10px}.board select{font-size:12px;padding:5px}.graph{width:100%;height:65vh;touch-action:none}.graph g[data-id]{cursor:pointer}.graph g[data-id]:hover circle{stroke:#222;stroke-width:3}dialog{border:0;border-radius:16px;padding:24px;width:min(440px,94vw);color:inherit}dialog::backdrop{background:#17183266}label{display:block;margin:14px 0;color:#686984;font-size:13px}input,select{display:block;width:100%;border:1px solid #dfe1ec;background:white;padding:10px;border-radius:8px;margin-top:6px;color:#242637;font-size:15px}.line label{flex:1;min-width:0}.mobile{display:none}.empty{padding:26px 0;color:#73778e}.danger{color:#c24156}#shade{display:none}
-@media(max-width:1120px){aside{width:196px;padding-inline:10px}main{margin-left:196px}.grid{grid-template-columns:1.12fr 1fr;gap:14px}.box{padding:16px}article{padding-inline:2.6%}.tag{font-size:11px}.row{gap:7px}}
-@media(max-width:960px){aside{display:none;width:235px}.open aside{display:flex}.open #shade{display:block;position:fixed;inset:0;background:#17172b77;z-index:3}main{margin:0}.mobile{display:flex}}
-@media(max-width:760px){.grid,.cards{grid-template-columns:1fr}article{padding:16px}.hero{padding:20px 18px 58px}.hero svg{height:65%;width:80%}.hero p{max-width:70%;font-size:13px}header{padding:10px}.primary{padding:9px 12px}.line{gap:6px}.row .tag{max-width:94px;overflow-wrap:anywhere}.box{padding:15px}.graph{height:72vh}header b{font-size:14px}.hero h1{font-size:25px}}
-body{background:#f6f7fb}
-aside{background:#191a30}
-.logo svg{color:#aa96ff}
-.hero{background:linear-gradient(110deg,#f0edff,#d4ccff);padding-block:34px}
-.hero svg{width:69%}
-.goal{display:flex;align-items:center;gap:10px;min-height:94px}
-.tank{position:relative;isolation:isolate;overflow:hidden;width:62px;height:62px;flex:none;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 9%,white);border:2px solid color-mix(in srgb,var(--c) 38%,white);font-size:15px;text-shadow:0 0 5px white,0 0 4px white}
-.tank i{position:absolute;left:0;top:calc(100% - var(--level));width:200%;height:110%;background:linear-gradient(var(--c),color-mix(in srgb,var(--c),white 35%));opacity:.72;animation:rise .85s ease both;z-index:-1}
-.tank i:before{content:"";position:absolute;bottom:99%;width:100%;height:12px;background:var(--c);clip-path:path("M0 6 Q15 -4 30 6 T60 6 T90 6 T120 6 V14 H0Z");animation:wave 4s linear infinite}
-.tank i+i{opacity:.42}
-.tank i+i:before{animation:wave 3s linear infinite reverse}
-@keyframes wave{to{transform:translateX(-60px)}}
-@keyframes rise{from{top:var(--old,calc(100% - var(--level)))}}
-.step{border-radius:50%;width:30px;height:30px;flex:none}
-.step:last-child,.done{background:var(--c);color:white;border:none}
-button:disabled{opacity:.45;cursor:default}
-.controls{flex-wrap:wrap;margin-bottom:20px}
-.dates{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:2px}
-.dates b{display:block;padding:8px 0;color:#72738a;font-size:12px}
-.cell{background:#f7f8fc;border-radius:7px;min-height:104px;padding:3px;overflow:hidden}
-.cell button{display:flex;width:100%;padding:5px;font-size:12px}
-.cell .event{background:color-mix(in srgb,var(--c) 13%,white);border-left:3px solid var(--c);text-align:left;justify-content:start;overflow-wrap:anywhere;margin:4px 0}
-.now button:first-child{background:#7055e8;color:white}
-.dim{opacity:.6}
-.mini .cell{min-height:0;background:white;padding:0}
-.mini button{border-bottom:3px solid var(--c)}
-.weekly .cell{min-height:350px}
-@media(max-width:760px){.weekly{display:block}.weekly section{display:flex;align-items:center;gap:8px;margin-bottom:5px}.weekly .cell{min-height:45px;flex:1}.weekly b{width:34px}.dates:not(.weekly,.mini) .event,.dates:not(.weekly,.mini) .cell button:last-child{display:none}.dates:not(.weekly) .cell{min-height:42px}.cell button:first-child{border-bottom:3px solid var(--c)}.goal{gap:6px}.tank{width:52px;height:52px}.hero svg{height:54%}}
-@media(prefers-reduced-motion:reduce){.tank i,.tank i:before{animation:none}}</style>
-<div id=shade onclick="menu()"></div><aside></aside><main><header></header><article></article></main><dialog></dialog>
-<script>const $=s=>document.querySelector(s),modal=$('dialog'),view=$('article'),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
-const paths={Dashboard:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',Tasks:'M3 6l2 2 4-5 M12 6h9 M3 16l2 2 4-5 M12 16h9',Projects:'M3 5h7l2 3h9v12H3z',Goals:'M21 12a9 9 0 1 1-9-9 M17 12a5 5 0 1 1-5-5 M12 12l9-9 M16 8V4l4-3v4h3l-4 3z',Kanban:'M3 4h18v16H3z M9 4v16 M15 4v16',Graph:'M9 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M2 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M16 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M10 8l-4 7 M14 8l4 7 M8 18h8',Calendar:'M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',menu:'M3 5h18 M3 12h18 M3 19h18',book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',heart:'M12 21L3 12C-2 4 8 0 12 7 16 0 26 4 21 12Z',work:'M3 7h18v13H3z M9 7V4h6v3 M3 12q9 4 18 0 M12 12v3',coin:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M15 8h-5a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H9 M12 6v12',plus:'M5 12h14 M12 5v14',check:'M6 12l4 4 8-9'}
-const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
-function art(){
-let seed=12,rand=()=> (seed=seed*16807%2147483647)/2147483647
-let trees=''
-for(let i=0;i<145;i++){let x=rand()*720,y=190-39*Math.cos((x-735)/100)-x*.02,h=(5+rand()**3*48)*(x/720+.2)
-trees+='<path transform="translate('+x+' '+y+') scale('+h/60+')" d="M0 -60L-9 -35H-5L-13 -20H-8L-16 0H16L8 -20H13L5 -35H9Z"/>'}
-return `<svg viewBox="0 0 720 200" preserveAspectRatio="none"><defs><linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".5" stop-color="white"/></linearGradient><mask id="m"><rect width="720" height="200" fill="url(#fade)"/></mask></defs><g mask="url(#m)"><circle cx="493" cy="91" r="51" fill="#fff3d9"/><path fill="#c1b6fa" d="M0 170L166 107 222 123 317 72 369 97 409 88 519 126 640 46 720 75V200H0Z"/><path fill="#a297ed" d="M0 190L191 128 260 142 356 101 490 150 629 84 667 91 720 63V200H0Z"/><path fill="#8679dd" d="M0 170Q170 109 320 148T526 146L720 88V200H0Z"/><path fill="#6459bc" d="M0 200Q150 139 316 171T554 158L720 115V200Z"/><g fill="#413b89">${trees}<path d="M0 200Q118 132 303 191T604 163L720 131V200Z"/></g><path stroke="#6656af" fill="none" stroke-width="1.6" d="M340 43q6 0 8 5 2-6 9-7m17 17q4 0 6 4 2-5 7-5m-78 4q4 0 6 4 2-5 7-6"/></g></svg>`}
-const dateKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),day=(key,n=0)=>{let d=new Date(key+'T12:00');d.setDate(d.getDate()+n);return d}
-let today=dateKey(new Date()),selected=today,page='Dashboard',focusId=0
-const colors=['#7656e5','#148e78','#3876db','#d5772b','#d85888','#7358db'],symbols=['book','heart','work','coin','heart','Goals'],statuses=['To do','In progress','Done'],types=['Domain','Goal','Project','Task','Subtask']
-let data=JSON.parse(localStorage.getItem('sanity1')||'null')??[
-...[ 'Personal growth','Health','Career','Finances','Relationships'].map((name,i)=>({id:i+1,name,t:0,p:0,color:colors[i],symbol:symbols[i]})),
-...['Read 30 books','Complete 100 workouts','Earn Network+','Build an emergency fund'].map((name,i)=>({id:i+6,name,t:1,p:i+1,count:[12,65,18,3200][i],target:[30,100,25,5000][i],unit:['books','workouts','study sessions','dollars'][i]})),
-...['Network+ prep','Strength training','Reading list'].map((name,i)=>({id:i+10,name,t:2,p:8-i})),
-...['Review subnetting basics','Upper body workout','Read for 20 minutes','Review monthly budget','Plan a family outing','Take a practice test','Pick the next book','Schedule a recovery day','Finish chapter 3'].map((name,i)=>({id:i+13,t:i===8?4:3,name,p:[10,11,12,9,5,10,12,11,15][i],date:dateKey(day(today,i<5||i===8?0:1)),time:['09:00','12:30','15:00','17:00','18:00'][i]||'',status:[1,0,0,0,2,0,2,2,0][i]}))]
-const by=id=>data.find(a=>a.id===+id),children=id=>data.filter(a=>a.p===id),desc=id=>children(id).flatMap(a=>[a,...desc(a.id)]),domain=a=>a?.p?domain(by(a.p)):a||{},color=a=>a?.color||(a?.p?color(by(a.p)):null)||colors[0],tasks=()=>data.filter(a=>a.t>=3),done=a=>a.t===1?a.count>=a.target:a.status===2,menu=()=>document.body.classList.toggle('open')
-function go(to,id=0){page=to;focusId=id;document.body.classList.remove('open');modal.close();render();scrollTo(0,0)}
-function save(){localStorage.setItem('sanity1',JSON.stringify(data));modal.close();render()}
-function adjust(id,n){let a=by(id);let old=100-100*a.count/a.target;a.count=Math.min(a.target,Math.max(0,a.count+n));save();document.querySelectorAll(".tank").forEach(el=>{if(+el.nextElementSibling.getAttribute("onclick").split(",")[1].split(")")[0]===id)el.style.setProperty("--old",old+"%")})}
-function move(id,status){let a=by(id);a.status=+status;if(a.status===2)desc(id).forEach(b=>b.status=2);else if(by(a.p)?.t===3&&done(by(a.p)))by(a.p).status=1;save()}
-const list=(items,fn)=>items.map(x=>fn(x)).join('')||'<p class=empty>Nothing here yet.</p>',track=(a,n)=>`<div class=track style="--c:${color(a)}"><i style="width:${n}%"></i></div>`
-function row(a){let d=domain(a),sub=children(a.id)
-return `<div class=row><button aria-label="Toggle completion" class="check ${done(a)?'done':''}" onclick="move(${a.id},${done(a)?0:2})">${done(a)?icon('check'):''}</button><button class=grow onclick="edit(${a.t},${a.id})">${esc(a.name)}<small>${[page!=='Dashboard'&&page!=='Calendar'&&a.date,[a.time,a.end].filter(Boolean).join(" – "),by(a.p)?.name,sub.length&&sub.filter(done).length+'/'+sub.length+' subtasks'].filter(Boolean).map(esc).join(' · ')}</small></button>${d.t===0?badge({...d,color:color(a)}):''}</div>`}
-const badge=d=>`<span class=tag style="--c:${color(d)}">${esc(d.name)}</span>`
-function goal(a){
- const n=Math.round(a.count/a.target*100)
- return `<div class=goal style="--c:${color(a)}">
- <div class=tank style="--level:${n}%"><i></i><i></i><strong>${n}%</strong></div>
- <button class=grow onclick="go('Goal',${a.id})">${esc(a.name)}<small>${done(a)?'Completed · ':''}${a.count} / ${a.target} ${esc(a.unit)}</small></button>
- <button class=step aria-label="Decrease" onclick="adjust(${a.id},-1)" ${a.count?'':'disabled'}>−</button>
- <button class=step aria-label="Increase" onclick="adjust(${a.id},1)" ${done(a)?'disabled':''}>+</button></div>`
-}
-let mode='Week'
-function jump(key,next='Day'){
- selected=key
- mode=next
- render()
-}
-function advance(n){
- const d=day(selected)
- if(mode==='Day'||mode==='Week')return shiftWeek(n*(mode==='Week'?7:1))
- const date=d.getDate()
- d.setDate(1)
- d.setMonth(d.getMonth()+n*(mode==='Year'?12:1))
- d.setDate(Math.min(date,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()))
- jump(dateKey(d),mode)
-}
-function calendar(){
- const d=day(selected), year=d.getFullYear(), month=d.getMonth()
- const title=mode==='Year'?year:mode==='Day'?d.toDateString():d.toLocaleDateString('en-US',{month:'long',year:'numeric'})
- const items=tasks().sort((a,b)=>a.time.localeCompare(b.time))
- const events=k=>items.filter(a=>a.date===k)
- function cell(date,mini=false){
- const k=dateKey(date),arr=events(k)
- return `<div class="cell ${k===today?'now':''} ${date.getMonth()!==month&&!mini&&mode==='Month'?'dim':''}">
- <button onclick="jump('${k}')" style="--c:${arr.length?color(arr[0]):'transparent'}">${date.getDate()}</button>
- ${mini?'':arr.map(a=>`<button class=event style="--c:${color(a)}" onclick="openItem(${a.id})">${done(a)?'✓ ':''}${a.time} ${a.end?'– '+a.end:''} ${esc(a.name)}</button>`).join('')+ `<button aria-label="Schedule task" onclick="selected='${k}';edit(3)">+</button>`}</div>`
- }
- const labels='Mon Tue Wed Thu Fri Sat Sun'.split(' ')
- function monthly(m,mini){
- const first=new Date(year,m,1), offset=(first.getDay()+6)%7
- const size=Math.ceil((offset+new Date(year,m+1,0).getDate())/7)*7
- return '<div class="dates '+(mini?'mini':'')+'">'+labels.map(l=>'<b>'+ (mini?l[0]:l)+'</b>').join('')+Array.from({length:size},(_,i)=>{
- const date=day(dateKey(first),i-offset)
- return mini&&date.getMonth()!==m?'<div></div>':cell(date,mini)
- }).join('')+'</div>'
- }
- let body
- if(mode==='Year')body='<div class=cards>'+Array.from({length:12},(_,m)=>{
- const first=new Date(year,m,1)
- return `<section><button onclick="jump('${dateKey(first)}','Month')">${first.toLocaleString('en',{month:'long'})}</button>${monthly(m,true)}</section>`
- }).join('')+'</div>'
- if(mode==='Month')body=monthly(month,false)
- if(mode==='Week')body='<div class="dates weekly">'+labels.map((l,i)=>'<section><b>'+l+'</b>'+cell(day(selected,i-(d.getDay()+6)%7))+'</section>').join('')+'</div>'
- if(mode==='Day')body=list(events(selected),row)+'<button class=link onclick="edit(3)">＋ Schedule task</button>'
- return `<div class=box><div class="between controls"><div class=line><button onclick="advance(-1)">‹</button><h2>${title}</h2><button onclick="advance(1)">›</button></div><button onclick="jump(today,mode)">Today</button><div>${['Day','Week','Month','Year'].map(m=>`<button class="${m===mode?'primary':''}" onclick="jump(selected,'${m}')">${m}</button>`).join('')}</div></div>${body}</div>`
-}
-
-function project(a){let arr=children(a.id),n=arr.filter(done).length;return `<div class=box><div class=between style="color:${color(a)}">${icon('Projects')}${domain(a).t===0?badge(domain(a)):''}</div><button class=grow style="margin-top:10px;width:100%" onclick="go('Project',${a.id})">${esc(a.name)}<small>${n} of ${arr.length} tasks complete</small></button>${track(a,100*n/(arr.length||1))}</div>`}
-
-const heading=(title,action,label)=>`<div class=between><h2>${esc(title)}</h2><button class=link onclick="${action}">${label}</button></div>`
-function agenda(full=false){
-let start=-(day(selected).getDay()+6)%7
-let arr=tasks().filter(a=>a.date===selected&&(a.t===3||by(a.p)?.date!==selected)).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'))
-return `<div class=box>${heading(full?day(selected).toLocaleDateString('en-US',{month:'long',year:'numeric'}):selected===today?'Today’s tasks':day(selected).toDateString(),full?"selected=today;render()":"go('Tasks')",full?'Today':'View all →')}${full?'<div class=between><button onclick="shiftWeek(-7)">‹ Previous</button><button onclick="shiftWeek(7)">Next ›</button></div>':''}<div class=week>${Array.from({length:7},(_,i)=>{let d=day(selected,start+i);return `<button class="${dateKey(d)===selected?'active':''}" onclick="selected='${dateKey(d)}';render()">${d.toLocaleDateString('en-US',{weekday:'short'})}<b>${d.getDate()}</b></button>`}).join('')}</div>${list(arr,row)}<button class=link onclick="edit(3)">＋ Add task</button></div>`}
-function shiftWeek(n){selected=dateKey(day(selected,n));render()}
-function render(){
-let f=by(focusId),pool=f?desc(f.id):data,of=t=>pool.filter(a=>a.t===t)
-$('aside').innerHTML=`<div class=logo><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="17" fill="#927aff"/><path d="M5 17Q11 11 18 17T31 17M7 23Q11 18 18 23T29 23" fill="none" stroke="white" stroke-width="2.5"/></svg>Sanity</div>${['Dashboard','Tasks','Goals','Projects','Calendar','Kanban','Graph'].map(k=>`<button class="${page===k?'on':''}" onclick="go('${k}')">${icon(k)}${k==='Graph'?'Graph view':k}</button>`).join('')}<div class=label>Life domains<button aria-label="New domain" onclick="edit(0)">${icon('plus')}</button></div>${data.filter(a=>!a.t).map(a=>`<button class="${f===a?'on':''}" onclick="go('Domain',${a.id})"><i class=dot style="--c:${color(a)}"></i>${esc(a.name)}</button>`).join('')}<div style="min-height:25px"></div><div class=profile><span class=avatar>ZR</span>Zeke<button aria-label="Workspace settings" onclick="settings()">•••</button></div>`
-$('header').innerHTML=`<div class=line><button class=mobile onclick="menu()">${icon('menu')}</button><b>${page==='Dashboard'?'Dashboard':page==='Graph'?'Graph view':page}</b></div><div class=line><button aria-label="Search" onclick="search()">${icon('search')}</button><button class=primary onclick="edit(${page==='Goals'?1:page==='Projects'?2:3},0,focusId)">${icon('plus')} New item</button></div>`
-let projects='<div class=cards>'+list(of(2),project)+'</div>',goals=list(of(1),goal),rows=list(of(3),row)
-if(page==='Dashboard'){
-let arr=tasks().filter(a=>a.t===3&&a.date===today&&!done(a))
-view.innerHTML=`<section class=hero>${art()}<div><span class=date>${day(today).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</span><h1>Welcome back, Zeke!</h1><p>You have <b>${arr.length} task${arr.length===1?'':'s'}</b> left for today.</p></div></section><div class=grid>${agenda()}<div class=box>${heading('Goal progress',"go('Goals')",'View all →')}${list(of(1).sort((a,b)=>done(a)-done(b)).slice(0,4),goal)}</div></div><div class=section>${heading('Projects',"go('Projects')",'View all →')}</div>${projects}`
-}else if(f){
-view.innerHTML=`<div class=box>${heading(f.name,'edit('+f.t+','+f.id+')','Edit')}${f.p?`<button class=link onclick="openItem(${f.p})">↑ ${esc(by(f.p).name)}</button>`:''}${f.t===1?goal(f):''}</div>`+['','Goals','Projects','Tasks'].map((k,i)=>i>f.t?`<div class=section>${heading(k,'edit('+i+',0,focusId)','＋ Add')}</div>${i===2?projects:'<div class=box>'+(i===1?goals:rows)+'</div>'}`:'').join('')
-}else if(page==='Graph')graph()
-else if(page==='Kanban')view.innerHTML='<div class=cards>'+statuses.map((s,i)=>`<section class=board ondragover="event.preventDefault()" ondrop="event.preventDefault();move(+event.dataTransfer.getData('text/plain'),${i})"><h2>${s}</h2>${list(of(3).filter(a=>a.status===i),a=>`<div class=box draggable=true ondragstart="event.dataTransfer.setData('text/plain','${a.id}')">${domain(a).t===0?badge(domain(a)):''}${row(a).replace(badge(domain(a)), '')}<select aria-label="Move task" onchange="move(${a.id},this.value)">${options(statuses,i)}</select></div>`)}</section>`).join('')+'</div>'
-else view.innerHTML=page==='Calendar'?calendar():page==='Projects'?projects:'<div class=box>'+(page==='Goals'?goals:rows)+'</div>'
-}
-function options(arr,v){return arr.map((s,i)=>`<option value="${i}" ${i===v?'selected':''}>${s}</option>`).join('')}
-function show(html){modal.innerHTML=html;if(!modal.open)modal.showModal()}
-function openItem(id){let a=by(id);if(a.t<3)go(types[a.t],id);else edit(a.t,id)}
-function edit(t,id=0,p=0){
-let a=by(id)||{p,date:selected,status:0},parents=data.filter(b=>t===4?b.t===3:b.t<t)
-show(`<form>${heading(id?'Edit '+types[t]:'Create new','modal.close()','✕')}${id?'':`<label>Type<select onchange="edit(+this.value,0,${p})">${options(types,t)}</select></label>`}<label>Name<input required maxlength=100 name=title value="${esc(a.name)}" autofocus></label>
-${t?`<label>Linked to<select name=parent required>${t===4?'<option value="">Choose a task</option>':'<option value=0>None</option>'}${parents.map(b=>`<option value="${b.id}" ${b.id===a.p?'selected':''}>${types[b.t]} · ${esc(b.name)}</option>`).join('')}</select></label>`:`<label>Color<input style="height:48px" type=color name=color value="${a.color||colors[0]}"></label>`}
-${t===1||t===2?`<label>Custom color<select name=shade><option value="">Inherit</option>${[...new Set([a.color,...colors].filter(Boolean))].map(c=>`<option ${a.color===c?"selected":""}>${c}</option>`).join("")}</select></label>`:""}${t===1?`<div class=line><label>Current<input type=number min=0 required name=count value="${a.count||0}"></label><label>Target<input type=number min=1 required name=target value="${a.target||10}"></label></div><label>Unit<input name=unit maxlength=32 placeholder="books, sessions…" value="${esc(a.unit)}"></label>`:''}
-${t>=3?`<div class=line><label>Date<input type=date name=date value="${esc(a.date)}"></label><label>Start<input type=time name=time value="${esc(a.time)}"></label><label>End<input type=time name=end value="${esc(a.end)}"></label></div><label>Status<select name=status>${options(statuses,a.status)}</select></label>`:''}
-<div class=between>${id?`<button type=button class=danger onclick="removeItem(${id})">Delete</button>`:'<span></span>'}<button class=primary>Save ${types[t].toLowerCase()}</button></div></form>${id&&t===3?`<div class=section>${heading('Subtasks','edit(4,0,'+id+')','＋ Add')}</div>${children(id).map(row).join('')}`:''}${t===4&&a.p?`<button onclick="openItem(${a.p})">↑ Parent task</button>`:''}`)
-modal.querySelector('form button').type='button'
-$('form').onsubmit=e=>{e.preventDefault();let v=Object.fromEntries(new FormData(e.target));if(!v.title.trim())return alert('Enter a name.');if(+v.count>+v.target)return alert('Current progress exceeds the target.')
-if(v.end&&(!v.time||v.end<=v.time))return alert('Choose an end after the start.')
-Object.assign(a,{name:v.title.trim(),id:id||Date.now(),t,p:+v.parent||0})
-if(t===1||t===2)a.color=v.shade;if(!t)Object.assign(a,{color:v.color,symbol:a.symbol||'Goals'})
-if(t===1)Object.assign(a,{count:+v.count,target:+v.target,unit:v.unit})
-if(!id)data.push(a)
-if(t>=3){Object.assign(a,{date:v.date,time:v.time,end:v.end});move(a.id,v.status)}else save()
-if(t===4)openItem(a.p);else if(!id&&t<3)openItem(a.id);else if(!id&&t===3&&!['Dashboard','Tasks','Kanban','Calendar','Project','Goal','Domain'].includes(page))go('Tasks')
-}}
-function removeItem(id){let ids=[id,...desc(id).map(b=>b.id)];if(confirm('Delete this item and '+(ids.length-1)+' linked items?')){data=data.filter(a=>!ids.includes(a.id));go('Dashboard');save()}}
-function search(){show(heading('Search','modal.close()','✕')+'<input placeholder="Find anything…" autofocus><div id=results></div>');$('dialog input').oninput=e=>$('#results').innerHTML=list(data.filter(a=>a.name.toLowerCase().includes(e.target.value.toLowerCase())),a=>`<div><button onclick="openItem(${a.id})">${types[a.t]} · ${esc(a.name)}</button></div>`);$('dialog input').dispatchEvent(new Event('input'))}
-function settings(){show(heading('Workspace','modal.close()','✕')+'<p>Data stays in this browser. Clear all items to start with an empty workspace.</p><button class=danger onclick="clearAll()">Clear workspace</button>')}
-function clearAll(){if(confirm('Permanently erase ALL items, including your edits?')){data=[];go('Dashboard');save()}}
-
-function graph(){
-let nodes='',edges='',weight=a=>Math.max(1,children(a.id).reduce((n,b)=>n+weight(b),0))
-function branch(a,l,r,depth,x,y){
-let theta=(l+r)/2, X=Math.cos(theta)*depth*158,Y=Math.sin(theta)*depth*135,c=depth?color(a):'#292941',radius=depth?17-a.t*2:25
-if(depth)edges+=`<path stroke="${c}" opacity=".46" stroke-width="2" d="M${x} ${y}L${X} ${Y}"/>`
-nodes+=`<g data-id="${a.id}" transform="translate(${X} ${Y})" onclick="${depth?'openItem('+a.id+')':"go('Dashboard')"}"><title>${esc(a.name)}</title><circle r="${radius}" fill="${c}"/><text text-anchor="middle" y="${radius+19}" font-size="14" font-weight="600" stroke="white" stroke-width="5" paint-order="stroke">${esc(a.name.length>20?a.name.slice(0,18)+'…':a.name)}</text></g>`
-let left=l;for(let b of children(a.id)){let right=left+(r-l)*weight(b)/weight(a);branch(b,left,right,depth+1,X,Y);left=right}
-}
-branch({id:0,name:'Dashboard'},-Math.PI/2,1.5*Math.PI,0,0,0)
-view.innerHTML=`<div class=box><div class=between><p>Drag to pan · Select a node to open</p><div class=line><button id=out>−</button><button id=fit>Fit</button><button id=zoom>+</button></div></div><svg class=graph><g>${edges}${nodes}</g></svg></div>`
-let svg=$('.graph'),b=svg.firstChild.getBBox(),x,y,w,h,start
-function draw(){svg.setAttribute('viewBox',[x,y,w,h].join(' '))}
-function zoom(k){x+=w*(1-k)/2;y+=h*(1-k)/2;w*=k;h*=k;draw()}
-$('#fit').onclick=()=>{x=b.x-30;y=b.y-30;w=b.width+60;h=b.height+60;draw()};$('#fit').click()
-$('#zoom').onclick=()=>zoom(.75);$('#out').onclick=()=>zoom(1.3)
-svg.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.12:.89)}
-svg.onpointerdown=e=>{if(e.target.closest('[data-id]'))return;svg.setPointerCapture(e.pointerId);start=[e.clientX,e.clientY,x,y]}
-svg.onpointermove=e=>{if(!start)return;let k=Math.max(w/svg.clientWidth,h/svg.clientHeight);x=start[2]-(e.clientX-start[0])*k;y=start[3]-(e.clientY-start[1])*k;draw()}
-svg.onlostpointercapture=()=>start=null
-}
-render()
-</script></html>
-
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://dhpxhsxaabbxfdboinjj.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'"
+  />
+  <meta name="referrer" content="no-referrer" /><meta
+    name="theme-color"
+    content="#191a30"
+  /><link rel="manifest" href="./manifest.webmanifest" /><link
+    rel="apple-touch-icon"
+    href="./icon-192.png"
+  /><title>Sanity · Life dashboard</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f7f8fc;
+      color: #202337;
+      font:
+        14px "Segoe UI",
+        Arial,
+        sans-serif;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      border: 0;
+      background: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 8px;
+      border-radius: 8px;
+      font-weight: 500;
+    }
+    button:hover {
+      background: #efeff8;
+      color: #644cd9;
+    }
+    svg {
+      width: 19px;
+      height: 19px;
+      flex: none;
+    }
+    aside {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: 224px;
+      background: #191b2c;
+      color: #c3c5d5;
+      padding: 30px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      overflow: auto;
+      z-index: 4;
+    }
+    aside button {
+      width: 100%;
+      justify-content: flex-start;
+      padding: 12px 15px;
+      gap: 14px;
+      margin-bottom: 3px;
+    }
+    aside button:hover,
+    aside .on {
+      background: #333151;
+      color: white;
+    }
+    aside .on svg {
+      color: #b29cff;
+    }
+    .logo {
+      font-size: 25px;
+      color: white;
+      font-weight: 700;
+      letter-spacing: -1px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 12px 32px;
+    }
+    .logo svg {
+      width: 34px;
+      height: 34px;
+    }
+    .label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 1.4px;
+      font-weight: 650;
+      color: #9396ae;
+      margin: 24px 12px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .label button {
+      width: auto;
+      padding: 3px;
+      margin: 0;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      display: inline-block;
+      border-radius: 50%;
+      background: var(--c);
+      margin: 0 5px;
+      flex: none;
+    }
+    .profile {
+      margin-top: auto;
+      border-top: 1px solid #343648;
+      padding: 18px 10px 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: white;
+    }
+    .profile button {
+      width: auto;
+      margin-left: auto;
+      padding: 5px;
+    }
+    .avatar {
+      border-radius: 50%;
+      background: #dcd7ff;
+      color: #524195;
+      padding: 10px;
+      font-weight: 600;
+    }
+    main {
+      margin-left: 224px;
+    }
+    header,
+    .line,
+    .row,
+    .between {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header,
+    .between {
+      justify-content: space-between;
+    }
+    header {
+      padding: 14px 4%;
+      background: white;
+      border-bottom: 1px solid #e7e8f0;
+    }
+    header b {
+      font-size: 16px;
+    }
+    .primary {
+      background: #7055e8;
+      color: white;
+      padding: 10px 16px;
+    }
+    .primary:hover {
+      background: #5840c3;
+      color: white;
+    }
+    article {
+      max-width: 1420px;
+      padding: 26px 4% 60px;
+      margin: auto;
+    }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 18px;
+      background: linear-gradient(108deg, #eeebff, #dcd4ff);
+      padding: 30px 32px;
+      margin-bottom: 24px;
+    }
+    .hero svg {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 63%;
+      height: 100%;
+    }
+    .hero div {
+      position: relative;
+    }
+    .date {
+      color: #6252b2;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    h1 {
+      font-size: clamp(26px, 2.4vw, 36px);
+      letter-spacing: -1.1px;
+      margin: 9px 0;
+    }
+    p {
+      margin: 0;
+      color: #60637d;
+      line-height: 1.6;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+    .box {
+      background: white;
+      border: 1px solid #e6e7f0;
+      box-shadow: 0 2px 4px #26204d04;
+      border-radius: 16px;
+      padding: 20px 22px;
+      min-width: 0;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0;
+      letter-spacing: -0.45px;
+    }
+    .link {
+      font-size: 13px;
+      color: #6a51db;
+      padding: 5px;
+    }
+    .week {
+      display: flex;
+      justify-content: space-between;
+      margin: 18px 0 8px;
+      gap: 3px;
+    }
+    .week button {
+      flex: 1;
+      flex-direction: column;
+      font-size: 12px;
+      color: #777990;
+      padding: 9px 0;
+      gap: 5px;
+      border-radius: 11px;
+    }
+    .week b {
+      font-size: 15px;
+      color: #25283a;
+    }
+    .week .active,
+    .week .active b {
+      background: #7359ec;
+      color: white;
+    }
+    .row {
+      border-bottom: 1px solid #eff0f5;
+      min-height: 65px;
+      padding: 12px 0;
+    }
+    .row:last-child {
+      border: 0;
+    }
+    .grow {
+      flex: 1;
+      min-width: 0;
+      text-align: left;
+      justify-content: flex-start;
+      padding: 4px 0;
+      display: block;
+      overflow-wrap: anywhere;
+      font-weight: 600;
+    }
+    .grow:hover {
+      background: none;
+    }
+    small {
+      display: block;
+      font-size: 12px;
+      color: #808399;
+      margin-top: 5px;
+      font-weight: 400;
+    }
+    .check {
+      border: 1.6px solid #bcbfd0;
+      border-radius: 50%;
+      padding: 0;
+      width: 20px;
+      height: 20px;
+      flex: none;
+    }
+    .done {
+      background: #7358e8;
+      color: white;
+      border: 0;
+    }
+    .done + .grow {
+      text-decoration: line-through;
+      color: #9295a6;
+    }
+    .tag,
+    .badge {
+      color: var(--c);
+      background: color-mix(in srgb, var(--c) 11%, white);
+      border-radius: 6px;
+      font-size: 12px;
+      padding: 4px 8px;
+      font-weight: 600;
+    }
+    .badge {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      flex: none;
+    }
+    .goal {
+      padding: 17px 0;
+      border-bottom: 1px solid #eff0f5;
+    }
+    .goal:last-child {
+      border: 0;
+    }
+    .track {
+      height: 7px;
+      background: #eef0f6;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-top: 11px;
+    }
+    .track i {
+      display: block;
+      height: 100%;
+      background: var(--c);
+      border-radius: 8px;
+    }
+    .step {
+      border: 1px solid #e4e4ef;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      font-size: 18px;
+      color: #61657e;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .section {
+      margin: 26px 0 14px;
+    }
+    .cards .box {
+      padding: 17px;
+    }
+    .board {
+      background: #edeff6;
+      padding: 12px;
+      border-radius: 14px;
+      min-width: 0;
+    }
+    .board .box {
+      margin-top: 10px;
+    }
+    .board select {
+      font-size: 12px;
+      padding: 5px;
+    }
+    .graph {
+      width: 100%;
+      height: 65vh;
+      touch-action: none;
+    }
+    .graph g[data-id] {
+      cursor: pointer;
+    }
+    .graph g[data-id]:hover circle {
+      stroke: #222;
+      stroke-width: 3;
+    }
+    dialog {
+      border: 0;
+      border-radius: 16px;
+      padding: 24px;
+      width: min(440px, 94vw);
+      color: inherit;
+    }
+    dialog::backdrop {
+      background: #17183266;
+    }
+    label {
+      display: block;
+      margin: 14px 0;
+      color: #686984;
+      font-size: 13px;
+    }
+    input,
+    select {
+      display: block;
+      width: 100%;
+      border: 1px solid #dfe1ec;
+      background: white;
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 6px;
+      color: #242637;
+      font-size: 15px;
+    }
+    .line label {
+      flex: 1;
+      min-width: 0;
+    }
+    .mobile {
+      display: none;
+    }
+    .empty {
+      padding: 26px 0;
+      color: #73778e;
+    }
+    .danger {
+      color: #c24156;
+    }
+    #shade {
+      display: none;
+    }
+    @media (max-width: 1120px) {
+      aside {
+        width: 196px;
+        padding-inline: 10px;
+      }
+      main {
+        margin-left: 196px;
+      }
+      .grid {
+        grid-template-columns: 1.12fr 1fr;
+        gap: 14px;
+      }
+      .box {
+        padding: 16px;
+      }
+      article {
+        padding-inline: 2.6%;
+      }
+      .tag {
+        font-size: 11px;
+      }
+      .row {
+        gap: 7px;
+      }
+    }
+    @media (max-width: 960px) {
+      aside {
+        display: none;
+        width: 235px;
+      }
+      .open aside {
+        display: flex;
+      }
+      .open #shade {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: #17172b77;
+        z-index: 3;
+      }
+      main {
+        margin: 0;
+      }
+      .mobile {
+        display: flex;
+      }
+    }
+    @media (max-width: 760px) {
+      .grid,
+      .cards {
+        grid-template-columns: 1fr;
+      }
+      article {
+        padding: 16px;
+      }
+      .hero {
+        padding: 20px 18px 58px;
+      }
+      .hero svg {
+        height: 65%;
+        width: 80%;
+      }
+      .hero p {
+        max-width: 70%;
+        font-size: 13px;
+      }
+      header {
+        padding: 10px;
+      }
+      .primary {
+        padding: 9px 12px;
+      }
+      .line {
+        gap: 6px;
+      }
+      .row .tag {
+        max-width: 94px;
+        overflow-wrap: anywhere;
+      }
+      .box {
+        padding: 15px;
+      }
+      .graph {
+        height: 72vh;
+      }
+      header b {
+        font-size: 14px;
+      }
+      .hero h1 {
+        font-size: 25px;
+      }
+    }
+    body {
+      background: #f6f7fb;
+    }
+    aside {
+      background: #191a30;
+    }
+    .logo svg {
+      color: #aa96ff;
+    }
+    .hero {
+      background: linear-gradient(110deg, #f0edff, #d4ccff);
+      padding-block: 34px;
+    }
+    .hero svg {
+      width: 69%;
+    }
+    .goal {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 94px;
+    }
+    .tank {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      width: 62px;
+      height: 62px;
+      flex: none;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: color-mix(in srgb, var(--c) 9%, white);
+      border: 2px solid color-mix(in srgb, var(--c) 38%, white);
+      font-size: 15px;
+      text-shadow:
+        0 0 5px white,
+        0 0 4px white;
+    }
+    .tank i {
+      position: absolute;
+      left: 0;
+      top: calc(100% - var(--level));
+      width: 200%;
+      height: 110%;
+      background: linear-gradient(
+        var(--c),
+        color-mix(in srgb, var(--c), white 35%)
+      );
+      opacity: 0.72;
+      animation: rise 0.85s ease both;
+      z-index: -1;
+    }
+    .tank i:before {
+      content: "";
+      position: absolute;
+      bottom: 99%;
+      width: 100%;
+      height: 12px;
+      background: var(--c);
+      clip-path: path("M0 6 Q15 -4 30 6 T60 6 T90 6 T120 6 V14 H0Z");
+      animation: wave 4s linear infinite;
+    }
+    .tank i + i {
+      opacity: 0.42;
+    }
+    .tank i + i:before {
+      animation: wave 3s linear infinite reverse;
+    }
+    @keyframes wave {
+      to {
+        transform: translateX(-60px);
+      }
+    }
+    @keyframes rise {
+      from {
+        top: var(--old, calc(100% - var(--level)));
+      }
+    }
+    .step {
+      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      flex: none;
+    }
+    .step:last-child,
+    .done {
+      background: var(--c);
+      color: white;
+      border: none;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    .controls {
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .dates {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      text-align: center;
+      gap: 2px;
+    }
+    .dates b {
+      display: block;
+      padding: 8px 0;
+      color: #72738a;
+      font-size: 12px;
+    }
+    .cell {
+      background: #f7f8fc;
+      border-radius: 7px;
+      min-height: 104px;
+      padding: 3px;
+      overflow: hidden;
+    }
+    .cell button {
+      display: flex;
+      width: 100%;
+      padding: 5px;
+      font-size: 12px;
+    }
+    .cell .event {
+      background: color-mix(in srgb, var(--c) 13%, white);
+      border-left: 3px solid var(--c);
+      text-align: left;
+      justify-content: start;
+      overflow-wrap: anywhere;
+      margin: 4px 0;
+    }
+    .now button:first-child {
+      background: #7055e8;
+      color: white;
+    }
+    .dim {
+      opacity: 0.6;
+    }
+    .mini .cell {
+      min-height: 0;
+      background: white;
+      padding: 0;
+    }
+    .mini button {
+      border-bottom: 3px solid var(--c);
+    }
+    .weekly .cell {
+      min-height: 350px;
+    }
+    @media (max-width: 760px) {
+      .weekly {
+        display: block;
+      }
+      .weekly section {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 5px;
+      }
+      .weekly .cell {
+        min-height: 45px;
+        flex: 1;
+      }
+      .weekly b {
+        width: 34px;
+      }
+      .dates:not(.weekly, .mini) .event,
+      .dates:not(.weekly, .mini) .cell button:last-child {
+        display: none;
+      }
+      .dates:not(.weekly) .cell {
+        min-height: 42px;
+      }
+      .cell button:first-child {
+        border-bottom: 3px solid var(--c);
+      }
+      .goal {
+        gap: 6px;
+      }
+      .tank {
+        width: 52px;
+        height: 52px;
+      }
+      .hero svg {
+        height: 54%;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tank i,
+      .tank i:before {
+        animation: none;
+      }
+    }
+  </style>
+  <div id="shade" data-action="menu()"></div>
+  <aside></aside>
+  <main>
+    <header></header>
+    <article></article>
+  </main>
+  <dialog></dialog>
+  <script defer src="./app.js"></script>
+</html>

@@ -1,0 +1,52 @@
+const version = "sanity-shell-BUILD_ID";
+const files = [
+  "/Sanity/",
+  "/Sanity/app.js",
+  "/Sanity/icon-192.png",
+  "/Sanity/icon-512.png",
+  "/Sanity/manifest.webmanifest",
+];
+self.addEventListener("install", (event) =>
+  event.waitUntil(
+    caches
+      .open(version)
+      .then((cache) =>
+        cache.addAll(
+          files.map(
+            (path) =>
+              new Request(path, { cache: "reload", credentials: "omit" }),
+          ),
+        ),
+      ),
+  ),
+);
+self.addEventListener("activate", (event) =>
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith("sanity-shell-") && k !== version)
+            .map((k) => caches.delete(k)),
+        ),
+      ),
+  ),
+);
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (
+    request.method !== "GET" ||
+    url.origin !== location.origin ||
+    url.search ||
+    request.headers.has("authorization") ||
+    !files.includes(url.pathname)
+  )
+    return;
+  event.respondWith(
+    caches
+      .open(version)
+      .then(async (cache) => (await cache.match(request)) || fetch(request)),
+  );
+});
