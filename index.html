@@ -5,7 +5,7 @@
     content="width=device-width,initial-scale=1"
   /><meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://dhpxhsxaabbxfdboinjj.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'"
+    content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://dhpxhsxaabbxfdboinjj.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'"
   />
   <meta name="referrer" content="no-referrer" /><meta
     name="theme-color"
@@ -846,6 +846,261 @@
       .loading .mark path {
         animation: none;
       }
+    }
+    html {
+      --surface: white;
+      --canvas: #f6f7fb;
+      --ink: #202337;
+      --muted: #60637d;
+      --line: #e6e7f0;
+      --soft: #edeff6;
+      --accent: #7055e8;
+      --on-accent: white;
+      --accent-text: #6247ce;
+      --tint: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --surface: #202431;
+      --canvas: #131620;
+      --ink: #f3f4fc;
+      --muted: #b1b8cf;
+      --line: #363c50;
+      --soft: #292e40;
+    }
+    body:not(.entry) {
+      color: var(--ink);
+      background: var(--canvas);
+    }
+    header,
+    .box,
+    dialog,
+    input,
+    select,
+    .mini .cell {
+      background: var(--surface);
+      color: var(--ink);
+    }
+    header,
+    .box,
+    input,
+    select,
+    .step,
+    .row,
+    .goal,
+    .profile {
+      border-color: var(--line);
+    }
+    .board,
+    .track,
+    .cell {
+      background: var(--soft);
+    }
+    p,
+    label,
+    small,
+    .empty,
+    .step,
+    .dates b,
+    .week button {
+      color: var(--muted);
+    }
+    .week b {
+      color: var(--ink);
+    }
+    .graph text {
+      stroke: var(--surface);
+      fill: var(--ink);
+    }
+    .graph g[data-id="0"] circle {
+      fill: var(--accent);
+    }
+    body:not(.entry) button:hover,
+    .sync-status,
+    .link:hover {
+      background: var(--tint);
+      color: var(--accent-text);
+    }
+    .link,
+    .date {
+      color: var(--accent-text);
+    }
+    body:not(.entry) aside button:hover,
+    aside .on {
+      background: color-mix(in srgb, var(--accent) 30%, #191a30);
+      color: white;
+    }
+    aside .on svg {
+      color: color-mix(in srgb, var(--accent) 45%, white);
+    }
+    body:not(.entry) .primary,
+    .week .active,
+    .week .active b,
+    .now button:first-child,
+    .done,
+    #preferences .modes [aria-pressed="true"] {
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+    body:not(.entry) .primary:hover {
+      filter: brightness(1.1);
+    }
+    .hero {
+      background: linear-gradient(
+        110deg,
+        var(--tint),
+        color-mix(in srgb, var(--accent) 29%, var(--surface))
+      );
+    }
+    .hero svg {
+      color: var(--accent);
+    }
+    [data-theme="dark"] .hero svg {
+      filter: brightness(0.7);
+    }
+    .tank {
+      color: #202337;
+    }
+    [data-theme="dark"] .tag,
+    [data-theme="dark"] .badge,
+    [data-theme="dark"] .cell .event {
+      background: color-mix(in srgb, var(--c) 22%, var(--surface));
+      color: color-mix(in srgb, var(--c) 48%, white);
+    }
+    [data-theme="dark"] .danger {
+      color: #ff99a3;
+    }
+    .sync-status {
+      position: fixed;
+      bottom: 8px;
+      right: 12px;
+      z-index: 2;
+    }
+    .profile {
+      padding-inline: 4px;
+      border-color: #ffffff25;
+      gap: 8px;
+    }
+    .avatar,
+    .profile .avatar {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 40px;
+      height: 40px;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      padding: 0;
+      margin: 0;
+      overflow: hidden;
+      background: var(--accent);
+      color: var(--on-accent);
+      font-weight: 650;
+      justify-content: center;
+    }
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .profile .avatar:hover {
+      outline: 2px solid white;
+      outline-offset: 2px;
+    }
+    #preferences [hidden] {
+      display: none;
+    }
+    .portrait {
+      gap: 18px;
+      margin: 24px 0;
+    }
+    .portrait .avatar {
+      width: 76px;
+      height: 76px;
+      font-size: 28px;
+    }
+    .portrait small {
+      margin-left: 8px;
+    }
+    #choosePhoto {
+      background: var(--tint);
+      color: var(--accent-text);
+    }
+    #preferences fieldset {
+      border: 0;
+      margin: 0 0 20px;
+      padding: 0;
+      min-width: 0;
+    }
+    #preferences legend {
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .modes {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--soft);
+      border-radius: 12px;
+      padding: 4px;
+    }
+    .modes button {
+      min-height: 38px;
+    }
+    .swatches {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 4px;
+    }
+    #preferences .swatches button {
+      width: clamp(24px, 7vw, 34px);
+      aspect-ratio: 1;
+      background: var(--swatch);
+      border-radius: 50%;
+    }
+    .swatches [aria-pressed="true"] {
+      outline: 2px solid var(--ink);
+      outline-offset: 3px;
+    }
+    #preferences input[type="color"] {
+      padding: 2px;
+      width: 44px;
+      height: 34px;
+      cursor: pointer;
+      margin: 0 0 0 auto;
+    }
+    #preferences output {
+      font: 13px monospace;
+    }
+    #preferences button:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 3px;
+    }
+    @media (max-width: 400px) {
+      #preferences .swatches button {
+        width: 24px;
+      }
+      .portrait {
+        gap: 8px;
+      }
+      .portrait .avatar {
+        width: 62px;
+        height: 62px;
+      }
+    }
+
+    .avatar {
+      grid-template-columns: 100%;
+      grid-template-rows: 100%;
+    }
+    aside .mark path {
+      animation: none;
+    }
+    .avatar img {
+      min-width: 0;
+      min-height: 0;
     }
   </style>
   <body class="entry">

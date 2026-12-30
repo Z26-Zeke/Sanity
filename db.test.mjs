@@ -41,11 +41,12 @@ test("RLS and revision checks in embedded PostgreSQL", async (t) => {
   // Simulate the private beta owner's existing records without reading local enrollment data.
   await db.exec(`insert into sanity_private.members values ('${first}','a');
     insert into public.sanity_workspaces(owner_id) values ('${first}')`);
+  await db.exec(readFileSync("profile.sql", "utf8"));
   await db.exec("set role anon");
   const read = () => db.query("select * from sanity_workspaces");
   const write = () =>
     db.query(
-      "update sanity_workspaces set revision=1,change_id=gen_random_uuid() returning owner_id",
+      'update sanity_workspaces set profile=\'{"mode":"dark"}\',revision=1,change_id=gen_random_uuid() returning owner_id',
     );
   await assert.rejects(read, /permission denied/);
   await assert.rejects(write, /permission denied/);
@@ -91,6 +92,7 @@ test("RLS and revision checks in embedded PostgreSQL", async (t) => {
   assert.equal(second[0].owner_id, other);
   assert.equal(second[0].revision, 0);
   assert.deepEqual(second[0].items, []);
+  assert.deepEqual(second[0].profile, {});
   assert.equal(
     (
       await db.query(
@@ -104,5 +106,6 @@ test("RLS and revision checks in embedded PostgreSQL", async (t) => {
   const original = (await read()).rows;
   assert.equal(original.length, 1);
   assert.equal(original[0].revision, 1);
+  assert.equal(original[0].profile.mode, "dark");
   assert.equal(original[0].owner_id, first);
 });

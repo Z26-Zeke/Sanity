@@ -46,7 +46,7 @@ function art() {
       h / 60 +
       ')" d="M0 -60L-9 -35H-5L-13 -20H-8L-16 0H16L8 -20H13L5 -35H9Z"/>';
   }
-  return `<svg viewBox="0 0 720 200" preserveAspectRatio="none"><defs><linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".5" stop-color="white"/></linearGradient><mask id="m"><rect width="720" height="200" fill="url(#fade)"/></mask></defs><g mask="url(#m)"><circle cx="493" cy="91" r="51" fill="#fff3d9"/><path fill="#c1b6fa" d="M0 170L166 107 222 123 317 72 369 97 409 88 519 126 640 46 720 75V200H0Z"/><path fill="#a297ed" d="M0 190L191 128 260 142 356 101 490 150 629 84 667 91 720 63V200H0Z"/><path fill="#8679dd" d="M0 170Q170 109 320 148T526 146L720 88V200H0Z"/><path fill="#6459bc" d="M0 200Q150 139 316 171T554 158L720 115V200Z"/><g fill="#413b89">${trees}<path d="M0 200Q118 132 303 191T604 163L720 131V200Z"/></g><path stroke="#6656af" fill="none" stroke-width="1.6" d="M340 43q6 0 8 5 2-6 9-7m17 17q4 0 6 4 2-5 7-5m-78 4q4 0 6 4 2-5 7-6"/></g></svg>`;
+  return `<svg viewBox="0 0 720 200" preserveAspectRatio="none"><defs><linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".5" stop-color="white"/></linearGradient><mask id="m"><rect width="720" height="200" fill="url(#fade)"/></mask></defs><g mask="url(#m)"><circle cx="493" cy="91" r="51" fill="#fff3d9"/><path fill="color-mix(in srgb,currentColor 36%, white)" d="M0 170L166 107 222 123 317 72 369 97 409 88 519 126 640 46 720 75V200H0Z"/><path fill="color-mix(in srgb,currentColor 54%, white)" d="M0 190L191 128 260 142 356 101 490 150 629 84 667 91 720 63V200H0Z"/><path fill="color-mix(in srgb,currentColor 72%, white)" d="M0 170Q170 109 320 148T526 146L720 88V200H0Z"/><path fill="color-mix(in srgb,currentColor 86%, white)" d="M0 200Q150 139 316 171T554 158L720 115V200Z"/><g fill="color-mix(in srgb,currentColor 59%, #141c36)">${trees}<path d="M0 200Q118 132 303 191T604 163L720 131V200Z"/></g><path stroke="color-mix(in srgb,currentColor 68%, #141c36)" fill="none" stroke-width="1.6" d="M340 43q6 0 8 5 2-6 9-7m17 17q4 0 6 4 2-5 7-5m-78 4q4 0 6 4 2-5 7-6"/></g></svg>`;
 }
 const dateKey = (d) =>
     [
@@ -254,6 +254,7 @@ function shiftWeek(n) {
 function render() {
   if (workspace) document.body.classList.remove("entry");
   if (!workspace) return;
+  applyTheme(readProfile(workspace.profile));
   let f = by(focusId),
     pool = f ? desc(f.id) : data,
     of = (t) => pool.filter((a) => a.t === t);
@@ -266,7 +267,7 @@ function render() {
       )
       .join(
         "",
-      )}<div style="min-height:25px"></div><div class=profile><span class=avatar>S</span>Workspace<button aria-label="Workspace settings" data-action="settings()">•••</button></div>`;
+      )}<div style="min-height:25px"></div><div class=profile><button class="avatar" aria-label="Profile and appearance" title="Profile and appearance" data-action="profileSettings()">${avatar(readProfile(workspace.profile).photo)}</button>Workspace<button aria-label="Workspace settings" data-action="settings()">•••</button></div>`;
   $("header").innerHTML =
     `<div class=line><button class=mobile data-action="menu()">${icon("menu")}</button><b>${page === "Dashboard" ? "Dashboard" : page === "Graph" ? "Graph view" : page}</b></div><div class=line><button aria-label="Search" data-action="search()">${icon("search")}</button><button class=primary data-action="edit(${page === "Goals" ? 1 : page === "Projects" ? 2 : 3},0,focusId)">${icon("plus")} New item</button></div>`;
   let projects = "<div class=cards>" + list(of(2), project) + "</div>",
@@ -408,10 +409,199 @@ function search() {
     ));
   $("dialog input").dispatchEvent(new Event("input"));
 }
+const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+const palette = {
+  Violet: "#7055e8",
+  Blue: "#2366da",
+  Sky: "#0284c7",
+  Teal: "#008577",
+  Green: "#268042",
+  Amber: "#cc7500",
+  Coral: "#dc4940",
+  Rose: "#c93575",
+};
+function readProfile(value) {
+  const mode = ["system", "light", "dark"].includes(value?.mode)
+    ? value.mode
+    : "system";
+  const accent =
+    typeof value?.accent === "string" && /^#[a-f0-9]{6}$/i.test(value.accent)
+      ? value.accent
+      : palette.Violet;
+  const photo =
+    typeof value?.photo === "string" &&
+    value.photo.length < 95000 &&
+    /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value.photo)
+      ? value.photo
+      : "";
+  return { mode, accent, photo };
+}
+function applyTheme({ mode, accent }) {
+  const root = document.documentElement;
+  const dark = mode === "dark" || (mode === "system" && systemTheme.matches);
+  root.dataset.theme = dark ? "dark" : "light";
+  root.style.setProperty("--accent", accent);
+  const linear = accent
+    .slice(1)
+    .match(/../g)
+    .map((hex) => {
+      const channel = parseInt(hex, 16) / 255;
+      return channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+  const luminance =
+    linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+  root.style.setProperty("--on-accent", luminance > 0.18 ? "#000" : "white");
+  const blend = dark
+    ? luminance < 0.32
+      ? 55
+      : 85
+    : luminance > 0.17
+      ? 48
+      : 90;
+  root.style.setProperty(
+    "--accent-text",
+    "color-mix(in srgb, " +
+      accent +
+      " " +
+      blend +
+      "%, " +
+      (dark ? "white" : "black") +
+      ")",
+  );
+}
+function avatar(photo) {
+  return photo ? `<img alt="" src="${photo}">` : "S";
+}
+async function squarePhoto(file) {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 12582912)
+    throw Error();
+  const image = await createImageBitmap(file);
+  try {
+    const side = Math.min(image.width, image.height);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.drawImage(
+      image,
+      (image.width - side) / 2,
+      (image.height - side) / 2,
+      side,
+      side,
+      0,
+      0,
+      256,
+      256,
+    );
+    const photo = canvas.toDataURL("image/jpeg", 0.82);
+    if (!readProfile({ photo }).photo) throw Error();
+    return photo;
+  } finally {
+    image.close();
+  }
+}
+function profileSettings() {
+  const draft = readProfile(workspace.profile);
+  show(`<section id="preferences">
+ <div class="between"><h2>Profile & appearance</h2><button aria-label="Close" data-action="closeDialog()">✕</button></div>
+ <div class="line portrait"><div class="avatar"></div>
+ <div><button id="choosePhoto">Choose photo</button><button id="removePhoto" class="danger">Remove</button>
+ <input type="file" hidden accept="image/jpeg,image/png,image/webp">
+ <small role="status">JPG, PNG or WebP · Up to 12 MB</small></div></div>
+ <fieldset><legend>Appearance</legend><div class="modes">${["System", "Light", "Dark"].map((label) => `<button data-mode="${label.toLowerCase()}">${label}</button>`).join("")}</div></fieldset>
+ <fieldset><legend>Accent color</legend>
+ <div class="swatches">${Object.entries(palette)
+   .map(
+     ([label, color]) =>
+       `<button aria-label="${label}" title="${label}" data-color="${color}" style="--swatch:${color}"></button>`,
+   )
+   .join("")}</div>
+ <label class="line">Custom color <input type="color" aria-label="Custom color"><output></output></label></fieldset>
+ <div class="between"><button data-action="closeDialog()">Cancel</button><button class="primary" id="saveProfile">Save changes</button></div></section>`);
+  const panel = $("#preferences");
+  const file = panel.querySelector("[type=file]");
+  const picker = panel.querySelector("[type=color]");
+  const submit = $("#saveProfile");
+  function preview() {
+    applyTheme(draft);
+    panel.querySelector(".avatar").innerHTML = avatar(draft.photo);
+    panel.querySelector("#removePhoto").hidden = !draft.photo;
+    picker.value = draft.accent;
+    panel.querySelector("output").textContent = draft.accent.toUpperCase();
+    for (const button of panel.querySelectorAll("[data-mode],[data-color]")) {
+      button.setAttribute(
+        "aria-pressed",
+        String(
+          button.dataset.mode === draft.mode ||
+            button.dataset.color === draft.accent,
+        ),
+      );
+    }
+  }
+  panel.onclick = (e) => {
+    const { mode, color } = e.target.dataset;
+    if (mode) draft.mode = mode;
+    if (color) draft.accent = color;
+    if (mode || color) preview();
+  };
+  picker.oninput = () => {
+    draft.accent = picker.value;
+    preview();
+  };
+  $("#choosePhoto").onclick = () => file.click();
+  $("#removePhoto").onclick = () => {
+    draft.photo = "";
+    panel.querySelector("small").textContent = "JPG, PNG or WebP · Up to 12 MB";
+    preview();
+  };
+  file.onchange = async () => {
+    if (!file.files.length) return;
+    const message = panel.querySelector("small");
+    submit.disabled = true;
+    panel.querySelector("#choosePhoto").disabled = true;
+    panel.querySelector("#removePhoto").disabled = true;
+    try {
+      draft.photo = await squarePhoto(file.files[0]);
+      message.textContent = "Photo ready to save";
+      if (panel.isConnected && modal.open) preview();
+    } catch {
+      message.textContent = "Choose a JPG, PNG or WebP up to 12 MB.";
+    } finally {
+      file.value = "";
+      submit.disabled = false;
+      panel.querySelector("#choosePhoto").disabled = false;
+      panel.querySelector("#removePhoto").disabled = false;
+    }
+  };
+  submit.onclick = () => {
+    if (!workspace || stopped) return;
+    modal.close();
+    persist({ ...draft });
+    render();
+  };
+  const changed = () => applyTheme(draft);
+  systemTheme.addEventListener("change", changed);
+  modal.addEventListener(
+    "close",
+    () => {
+      systemTheme.removeEventListener("change", changed);
+      if (workspace) applyTheme(readProfile(workspace.profile));
+    },
+    { once: true },
+  );
+  preview();
+}
+systemTheme.addEventListener("change", () => {
+  if (workspace) applyTheme(readProfile(workspace.profile));
+});
+
 function settings() {
   show(
     heading("Workspace", "closeDialog()", "✕") +
-      '<p>Changes sync to your account.</p><button data-action="backup()">Export JSON</button><button data-action="importFile()">Import JSON</button><button data-action="logout()">Sign out</button><br><button class=danger data-action="clearAll()">Clear workspace</button>',
+      '<p>Changes sync to your account.</p><button data-action="profileSettings()">Profile & appearance</button><button data-action="backup()">Export JSON</button><button data-action="importFile()">Import JSON</button><button data-action="logout()">Sign out</button><br><button class=danger data-action="clearAll()">Clear workspace</button>',
   );
 }
 function clearAll() {
@@ -530,8 +720,7 @@ let workspace,
   stopped = false,
   expires = 0;
 const status = document.createElement("button");
-status.style.cssText =
-  "position:fixed;bottom:8px;right:12px;background:#edeafa;color:#49349a;z-index:2";
+status.className = "sync-status";
 status.onclick = () => sync();
 function note(message) {
   status.textContent = message;
@@ -589,11 +778,12 @@ function store(next) {
   localStorage.setItem(key, JSON.stringify(next));
   workspace = next;
 }
-function persist() {
+function persist(profile = workspace?.profile) {
   if (!workspace || stopped) return;
   try {
     store({
       ...workspace,
+      profile,
       items: structuredClone(data),
       dirty: true,
       change: crypto.randomUUID(),
@@ -630,6 +820,7 @@ function entry(message, loading = false) {
 }
 
 function lock(message) {
+  delete document.documentElement.dataset.theme;
   stopped = true;
   workspace = null;
   data = [];
@@ -693,7 +884,12 @@ function denied() {
   $("article button").onclick = logout;
 }
 function applyRemote(remote) {
-  store({ revision: remote.revision, items: remote.items, dirty: false });
+  store({
+    revision: remote.revision,
+    items: remote.items,
+    profile: readProfile(remote.profile),
+    dirty: false,
+  });
   data = structuredClone(remote.items);
   if (!by(focusId)) {
     focusId = 0;
@@ -762,6 +958,12 @@ async function sync() {
         const update = await table()
           .update({
             items: sent.items,
+            ...(sent.profile &&
+            Object.hasOwn(remote, "profile") &&
+            JSON.stringify(readProfile(remote.profile)) !==
+              JSON.stringify(sent.profile)
+              ? { profile: sent.profile }
+              : {}),
             revision: sent.revision + 1,
             change_id: sent.change,
           })
@@ -856,6 +1058,7 @@ function dispatch(event, attr) {
     openItem,
     search,
     settings,
+    profileSettings,
     clearAll,
     removeItem,
     logout,

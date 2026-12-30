@@ -41,6 +41,7 @@ test("login, task, goal, calendar and offline shell", async (t) => {
   const owner = "00000000-0000-4000-8000-000000000001";
   let row = {
     owner_id: owner,
+    profile: {},
     revision: 0,
     items: [
       { id: 1, t: 0, p: 0, name: "Books", color: "#5533ff" },
@@ -116,6 +117,46 @@ test("login, task, goal, calendar and offline shell", async (t) => {
       ),
     );
   }
+
+  await click("Profile and appearance");
+  await click("Dark");
+  await click("Teal");
+  await page
+    .locator("#preferences input[type=file]")
+    .setInputFiles("icon-512.png");
+  await page.getByText("Photo ready to save").waitFor();
+  await click("Save changes");
+  await page.getByText("Synced", { exact: true }).waitFor();
+  assert.equal(row.profile.mode, "dark");
+  assert.equal(row.profile.accent, "#008577");
+  await page.reload();
+  await page.locator(".profile img").waitFor();
+  const circle = await page.locator(".profile .avatar").boundingBox();
+  assert.equal(circle.width, circle.height);
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  await click("Profile and appearance");
+  await click("Light");
+  await click("Cancel");
+  await page.waitForFunction(
+    () => document.documentElement.dataset.theme === "dark",
+  );
+  await click("Profile and appearance");
+  await click("System");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.waitForFunction(
+    () => document.documentElement.dataset.theme === "light",
+  );
+  await page.setViewportSize({ width: 390, height: 730 });
+  assert.ok(
+    await page
+      .locator("dialog")
+      .evaluate((d) => d.scrollWidth <= d.clientWidth),
+  );
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await click("Remove");
+  await click("Save changes");
+  await page.getByText("Synced", { exact: true }).waitFor();
+  assert.equal(row.profile.photo, "");
   await page.context().setOffline(true);
   await page.reload();
   await click("Increase");
