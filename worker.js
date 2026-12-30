@@ -17,7 +17,8 @@ self.addEventListener("install", (event) =>
               new Request(path, { cache: "reload", credentials: "omit" }),
           ),
         ),
-      ),
+      )
+      .then(() => self.skipWaiting()),
   ),
 );
 self.addEventListener("activate", (event) =>
@@ -30,7 +31,8 @@ self.addEventListener("activate", (event) =>
             .filter((k) => k.startsWith("sanity-shell-") && k !== version)
             .map((k) => caches.delete(k)),
         ),
-      ),
+      )
+      .then(() => self.clients.claim()),
   ),
 );
 self.addEventListener("fetch", (event) => {

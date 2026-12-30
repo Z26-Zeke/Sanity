@@ -5,7 +5,7 @@
     content="width=device-width,initial-scale=1"
   /><meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://dhpxhsxaabbxfdboinjj.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'"
+    content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://www.googleapis.com https://dhpxhsxaabbxfdboinjj.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'"
   />
   <meta name="referrer" content="no-referrer" /><meta
     name="theme-color"
@@ -1101,6 +1101,93 @@
     .avatar img {
       min-width: 0;
       min-height: 0;
+    }
+
+    #google {
+      display: grid;
+      gap: 14px;
+      margin-top: 16px;
+    }
+    #google .between {
+      border-bottom: 1px solid var(--line);
+      padding: 10px 0;
+    }
+    #google span,
+    .welcome p {
+      overflow-wrap: anywhere;
+    }
+    #google .link {
+      flex: none;
+    }
+
+    .tour {
+      text-align: center;
+    }
+    .tour h2 {
+      font-size: 24px;
+      margin: 16px 0 8px;
+    }
+    .tour p {
+      min-height: 98px;
+      font-size: 15px;
+      text-wrap: balance;
+    }
+    .tourArt {
+      display: grid;
+      place-items: center;
+      height: 148px;
+      border-radius: 18px;
+      margin-top: 12px;
+      background:
+        radial-gradient(ellipse at top left, #105951, transparent 80%),
+        linear-gradient(135deg, #061b25, #12526e);
+      color: #78f2d1;
+    }
+    .tourArt svg {
+      width: 72px;
+      height: 72px;
+    }
+    .tour .dots {
+      display: flex;
+      gap: 5px;
+    }
+    .tour i {
+      width: 7px;
+      height: 7px;
+      background: var(--line);
+      border-radius: 10px;
+    }
+    .tour .current {
+      width: 18px;
+      background: var(--accent);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .tourArt svg,
+      .tour h2,
+      .tour p {
+        animation: intro 0.45s ease-out both;
+      }
+      .tour p {
+        animation-delay: 0.08s;
+      }
+      @keyframes intro {
+        from {
+          opacity: 0;
+          transform: translateY(12px) scale(0.95);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+    }
+    @media (max-width: 450px) {
+      header b {
+        display: none;
+      }
+      .tour p {
+        min-height: 130px;
+      }
     }
   </style>
   <body class="entry">

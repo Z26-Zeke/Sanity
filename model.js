@@ -1,3 +1,4 @@
+import { canLink, periods } from "./features.js";
 export function validate(items) {
   const fail = () => {
     throw Error("Invalid workspace");
@@ -43,6 +44,8 @@ export function validate(items) {
             "end",
             "date",
             "symbol",
+            "repeat",
+            "history",
           ].includes(k),
       )
     )
@@ -53,7 +56,7 @@ export function validate(items) {
       index.has(id) ||
       !Number.isSafeInteger(p) ||
       p < 0 ||
-      ![0, 1, 2, 3, 4].includes(t)
+      ![0, 1, 2, 3, 4, 5].includes(t)
     )
       fail();
     if (typeof name !== "string" || !name.trim() || name.length > 100) fail();
@@ -79,7 +82,19 @@ export function validate(items) {
         unit.length > 32)
     )
       fail();
-    if (t >= 3 && ![0, 1, 2].includes(status)) fail();
+    if (t === 5 && (!periods.includes(item.repeat) || !date)) fail();
+    if (item.history !== undefined) {
+      if (
+        ![3, 4].includes(t) ||
+        !item.history ||
+        typeof item.history !== "object" ||
+        Array.isArray(item.history)
+      )
+        fail();
+      for (const [key, status] of Object.entries(item.history))
+        if (!/^\d{4}-\d\d-\d\d$/.test(key) || ![1, 2].includes(status)) fail();
+    }
+    if ([3, 4].includes(t) && ![0, 1, 2].includes(status)) fail();
     for (const value of [time, end])
       if (
         value !== undefined &&
@@ -96,7 +111,10 @@ export function validate(items) {
   }
   for (const { p, t } of items) {
     const parent = index.get(p);
-    if ((p && (!parent || parent.t >= t)) || (t === 4 && parent?.t !== 3))
+    if (
+      (p && (!parent || !canLink(t, parent.t))) ||
+      (t === 4 && parent?.t !== 3)
+    )
       fail();
   }
   return items;

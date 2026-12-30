@@ -108,4 +108,22 @@ test("RLS and revision checks in embedded PostgreSQL", async (t) => {
   assert.equal(original[0].revision, 1);
   assert.equal(original[0].profile.mode, "dark");
   assert.equal(original[0].owner_id, first);
+  await db.exec("reset role");
+});
+import { starter, occurs } from "./features.js";
+test("starter tree and routine frequencies", () => {
+  const items = starter("2027-01-31");
+  validate(items);
+  assert.equal(items.filter((x) => x.t === 0).length, 9);
+  const routine = items.find((x) => x.t === 5);
+  assert.ok(occurs(routine, "2027-02-01"));
+  assert.ok(!occurs(routine, "2027-01-30"));
+  routine.repeat = "Weekdays";
+  assert.ok(!occurs(routine, "2027-02-06"));
+  routine.repeat = "Weekly";
+  assert.ok(occurs(routine, "2027-02-07"));
+  routine.repeat = "Monthly";
+  assert.ok(occurs(routine, "2027-02-28"));
+  routine.p = 17;
+  assert.throws(() => validate(items));
 });

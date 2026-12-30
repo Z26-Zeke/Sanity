@@ -6,7 +6,10 @@ const $ = (s) => document.querySelector(s),
       .replaceAll("&", "&amp;")
       .replaceAll("<", "&lt;")
       .replaceAll('"', "&quot;");
+import { canLink, periods, occurs, starter } from "./features.js";
 const paths = {
+  Routines:
+    "M20 9a8 8 0 0 0-14-3L3 9m0-6v6h6M4 15a8 8 0 0 0 14 3l3-3m0 6v-6h-6",
   Dashboard: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   Tasks: "M3 6l2 2 4-5 M12 6h9 M3 16l2 2 4-5 M12 16h9",
   Projects: "M3 5h7l2 3h9v12H3z",
@@ -73,15 +76,15 @@ const colors = [
   ],
   symbols = ["book", "heart", "work", "coin", "heart", "Goals"],
   statuses = ["To do", "In progress", "Done"],
-  types = ["Domain", "Goal", "Project", "Task", "Subtask"];
+  types = ["Domain", "Goal", "Project", "Task", "Subtask", "Routine"];
 let data = [];
 const by = (id) => data.find((a) => a.id === +id),
   children = (id) => data.filter((a) => a.p === id),
   desc = (id) => children(id).flatMap((a) => [a, ...desc(a.id)]),
   domain = (a) => (a?.p ? domain(by(a.p)) : a || {}),
   color = (a) => a?.color || (a?.p ? color(by(a.p)) : null) || colors[0],
-  tasks = () => data.filter((a) => a.t >= 3),
-  done = (a) => (a.t === 1 ? a.count >= a.target : a.status === 2),
+  tasks = () => data.filter((a) => a.t === 3 || a.t === 4),
+  done = (a) => (a.t === 1 ? a.count >= a.target : checkStatus(a) === 2),
   menu = () => document.body.classList.toggle("open");
 function go(to, id = 0) {
   page = to;
@@ -110,19 +113,116 @@ function adjust(id, n) {
 }
 function move(id, status) {
   let a = by(id);
-  a.status = +status;
-  if (a.status === 2) desc(id).forEach((b) => (b.status = 2));
-  else if (by(a.p)?.t === 3 && done(by(a.p))) by(a.p).status = 1;
+  setStatus(a, +status);
+  if (+status === 2) desc(id).forEach((b) => setStatus(b, 2));
+  else if (by(a.p)?.t === 3 && done(by(a.p))) setStatus(by(a.p), 1);
   save();
 }
 const list = (items, fn) =>
     items.map((x) => fn(x)).join("") || "<p class=empty>Nothing here yet.</p>",
   track = (a, n) =>
     `<div class=track style="--c:${color(a)}"><i style="width:${n}%"></i></div>`;
+function tour() {
+  const slides = [
+    [
+      "Dashboard",
+      "Welcome to Sanity",
+      "Your dashboard brings today’s work, measurable goals and active projects together.",
+    ],
+    [
+      "Graph",
+      "Organize your life",
+      "Use the + beside Life domains to add an area. Open a domain to create projects and goals inside it.",
+    ],
+    [
+      "Projects",
+      "Finish a project",
+      "Open a project and check off each task. When the last one is done, the progress bar fills and the project is complete.",
+    ],
+    [
+      "Goals",
+      "Measure what matters",
+      "Tap + when you make progress. A task checkoff tracks effort separately from your goal total.",
+    ],
+    [
+      "Routines",
+      "Build a rhythm",
+      "Create a routine under a project or goal. Its checklist starts fresh for each scheduled day.",
+    ],
+    [
+      "Calendar",
+      "Plan your time",
+      "Switch between day, week, month and year. Google Calendar imports can go straight into a domain, project, goal or routine.",
+    ],
+  ];
+  let index = 0;
+  function draw() {
+    const [symbol, title, description] = slides[index];
+    show(`<section class="tour"><div class=between><small>Getting started · ${index + 1} of ${slides.length}</small><button data-action="closeDialog()">Skip tour</button></div>
+ <div class=tourArt>${index === 0 ? mark : icon(symbol)}</div>
+ <h2>${title}</h2><p>${description}</p>
+ <div class=between><button id=previous ${index ? "" : "disabled"}>Back</button><div class=dots>${slides.map((_, i) => `<i class="${i === index ? "current" : ""}"></i>`).join("")}</div><button class=primary id=next>${index === slides.length - 1 ? "Finish" : "Next"}</button></div></section>`);
+    $("#previous").onclick = () => {
+      index--;
+      draw();
+    };
+    $("#next").onclick = () => {
+      if (++index === slides.length) modal.close();
+      else draw();
+    };
+  }
+  draw();
+}
+function routineFor(item) {
+  const task = item?.t === 4 ? by(item.p) : item;
+  const parent = by(task?.p);
+  return parent?.t === 5 ? parent : null;
+}
+function checkStatus(item, date = selected) {
+  const routine = routineFor(item);
+  if (!routine) return item.status;
+  return item.history?.[date] ?? 0;
+}
+function setStatus(item, value) {
+  if (routineFor(item)) {
+    item.history ??= {};
+    if (value) item.history[selected] = value;
+    else delete item.history[selected];
+  } else item.status = value;
+}
+function onDate(item, key) {
+  if (item.t === 5) return occurs(item, key);
+  const routine = routineFor(item);
+  return routine ? occurs(routine, key) : item.date === key;
+}
+function routineCard(item) {
+  const tasks = children(item.id);
+  const count = tasks.filter((x) => done(x)).length;
+  return `<div class=box><div class=between style="color:${color(item)}">${icon("Routines")}${domain(item).t === 0 ? badge(domain(item)) : ""}</div>
+ <button class=grow data-action="openItem(${item.id})">${esc(item.name)}<small>${item.repeat} · ${item.time || "All day"}</small><small>${count} of ${tasks.length} tasks · ${selected}</small></button>${track(item, (100 * count) / (tasks.length || 1))}</div>`;
+}
+function routineDetail(item) {
+  return `<section class=box>${heading(item.name, "edit(5," + item.id + ")", "Edit")}
+ ${item.p ? `<button class=link data-action="openItem(${item.p})">↑ ${esc(by(item.p)?.name)}</button>` : ""}
+ <div class=between><p>${item.repeat} · ${item.time || "All day"} · From ${item.date}</p><input aria-label="Routine date" type=date value="${selected}" data-change="routineDay()" style="width:155px"></div>
+ ${occurs(item, selected) ? "" : "<p>Routine not scheduled on this day.</p>"}</section>
+ <div class=section>${heading("Routine tasks", "edit(3,0," + item.id + ")", "＋ Add task")}</div><div class=box>${list(children(item.id), row)}</div>`;
+}
+function openDated(id, key) {
+  selected = key;
+  openItem(id);
+}
+
+function scheduledItems() {
+  return data.filter((a) => a.t !== 0 && !routineFor(a) && a.date);
+}
 function row(a) {
+  if ([1, 2, 5].includes(a.t))
+    return `<div class=row><button class=grow data-action="openItem(${a.id})">${esc(a.name)}<small>${types[a.t]} · ${a.time || "All day"}</small></button>${domain(a).t === 0 ? badge(domain(a)) : ""}</div>`;
+
   let d = domain(a),
     sub = children(a.id);
-  return `<div class=row><button aria-label="Toggle completion" class="check ${done(a) ? "done" : ""}" data-action="move(${a.id},${done(a) ? 0 : 2})">${done(a) ? icon("check") : ""}</button><button class=grow data-action="edit(${a.t},${a.id})">${esc(a.name)}<small>${[page !== "Dashboard" && page !== "Calendar" && a.date, [a.time, a.end].filter(Boolean).join(" – "), by(a.p)?.name, sub.length && sub.filter(done).length + "/" + sub.length + " subtasks"].filter(Boolean).map(esc).join(" · ")}</small></button>${d.t === 0 ? badge({ ...d, color: color(a) }) : ""}</div>`;
+  return `<div class=row><button aria-label="Toggle completion" class="check ${done(a) ? "done" : ""}" data-action="move(${a.id},${done(a) ? 0 : 2})" ${routineFor(a) && !onDate(a, selected) ? "disabled" : ""}>${done(a) ? icon("check") : ""}</button><button class=grow data-action="edit(${a.t},${a.id})">${esc(a.name)}<small>${[page !== "Dashboard" && page !== "Calendar" && (routineFor(a)?.repeat || a.date), [routineFor(a)?.time || a.time, routineFor(a)?.end || a.end].filter(Boolean).join(" – "), by(a.p)?.name, sub.length && sub.filter(done).length + "/" + sub.length + " subtasks"].filter(Boolean).map(esc).join(" · ")}</small></button>${d.t === 0 ? badge({ ...d, color: color(a) }) : ""}</div>`;
 }
 const badge = (d) =>
   `<span class=tag style="--c:${color(d)}">${esc(d.name)}</span>`;
@@ -162,16 +262,16 @@ function calendar() {
       : mode === "Day"
         ? d.toDateString()
         : d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-  const items = tasks().sort((a, b) =>
+  const items = scheduledItems().sort((a, b) =>
     (a.time || "").localeCompare(b.time || ""),
   );
-  const events = (k) => items.filter((a) => a.date === k);
+  const events = (k) => items.filter((a) => onDate(a, k));
   function cell(date, mini = false) {
     const k = dateKey(date),
       arr = events(k);
     return `<div class="cell ${k === today ? "now" : ""} ${date.getMonth() !== month && !mini && mode === "Month" ? "dim" : ""}">
  <button data-action="jump('${k}')" style="--c:${arr.length ? color(arr[0]) : "transparent"}">${date.getDate()}</button>
- ${mini ? "" : arr.map((a) => `<button class=event style="--c:${color(a)}" data-action="openItem(${a.id})">${done(a) ? "✓ " : ""}${a.time} ${a.end ? "– " + a.end : ""} ${esc(a.name)}</button>`).join("") + `<button aria-label="Schedule task" data-action="schedule('${k}')">+</button>`}</div>`;
+ ${mini ? "" : arr.map((a) => `<button class=event style="--c:${color(a)}" data-action="openDated(${a.id},'${k}')">${done(a) ? "✓ " : ""}${a.time || ""} ${a.end ? "– " + a.end : ""} ${esc(a.name)}</button>`).join("") + `<button aria-label="Schedule task" data-action="schedule('${k}')">+</button>`}</div>`;
   }
   const labels = "Mon Tue Wed Thu Fri Sat Sun".split(" ");
   function monthly(m, mini) {
@@ -219,13 +319,13 @@ function calendar() {
     body =
       list(events(selected), row) +
       '<button class=link data-action="edit(3)">＋ Schedule task</button>';
-  return `<div class=box><div class="between controls"><div class=line><button data-action="advance(-1)">‹</button><h2>${title}</h2><button data-action="advance(1)">›</button></div><button data-action="jump(today,mode)">Today</button><div>${["Day", "Week", "Month", "Year"].map((m) => `<button class="${m === mode ? "primary" : ""}" data-action="jump(selected,'${m}')">${m}</button>`).join("")}</div></div>${body}</div>`;
+  return `<div class=box><div class="between controls"><button class=link data-action="googleCalendar()">Google Calendar</button><div class=line><button data-action="advance(-1)">‹</button><h2>${title}</h2><button data-action="advance(1)">›</button></div><button data-action="jump(today,mode)">Today</button><div>${["Day", "Week", "Month", "Year"].map((m) => `<button class="${m === mode ? "primary" : ""}" data-action="jump(selected,'${m}')">${m}</button>`).join("")}</div></div>${body}</div>`;
 }
 
 function project(a) {
-  let arr = children(a.id),
+  let arr = children(a.id).filter((x) => x.t === 3),
     n = arr.filter(done).length;
-  return `<div class=box><div class=between style="color:${color(a)}">${icon("Projects")}${domain(a).t === 0 ? badge(domain(a)) : ""}</div><button class=grow style="margin-top:10px;width:100%" data-action="go('Project',${a.id})">${esc(a.name)}<small>${n} of ${arr.length} tasks complete</small></button>${track(a, (100 * n) / (arr.length || 1))}</div>`;
+  return `<div class=box><div class=between style="color:${color(a)}">${icon("Projects")}${domain(a).t === 0 ? badge(domain(a)) : ""}</div><button class=grow style="margin-top:10px;width:100%" data-action="go('Project',${a.id})">${esc(a.name)}<small>${n} of ${arr.length} tasks complete${n && n === arr.length ? " · Completed ✓" : ""}</small></button>${track(a, (100 * n) / (arr.length || 1))}</div>`;
 }
 
 const heading = (title, action, label) =>
@@ -234,7 +334,9 @@ function agenda(full = false) {
   let start = -(day(selected).getDay() + 6) % 7;
   let arr = tasks()
     .filter(
-      (a) => a.date === selected && (a.t === 3 || by(a.p)?.date !== selected),
+      (a) =>
+        onDate(a, selected) &&
+        (a.t === 3 || (!routineFor(a) && by(a.p)?.date !== selected)),
     )
     .sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
   return `<div class=box>${heading(full ? day(selected).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : selected === today ? "Today’s tasks" : day(selected).toDateString(), full ? "selected=today;render()" : "go('Tasks')", full ? "Today" : "View all →")}${full ? '<div class=between><button data-action="shiftWeek(-7)">‹ Previous</button><button data-action="shiftWeek(7)">Next ›</button></div>' : ""}<div class=week>${Array.from(
@@ -259,7 +361,7 @@ function render() {
     pool = f ? desc(f.id) : data,
     of = (t) => pool.filter((a) => a.t === t);
   $("aside").innerHTML =
-    `<div class=logo>${mark}Sanity</div>${["Dashboard", "Tasks", "Goals", "Projects", "Calendar", "Kanban", "Graph"].map((k) => `<button class="${page === k ? "on" : ""}" data-action="go('${k}')">${icon(k)}${k === "Graph" ? "Graph view" : k}</button>`).join("")}<div class=label>Life domains<button aria-label="New domain" data-action="edit(0)">${icon("plus")}</button></div>${data
+    `<div class=logo>${mark}Sanity</div>${["Dashboard", "Tasks", "Goals", "Projects", "Routines", "Calendar", "Kanban", "Graph"].map((k) => `<button class="${page === k ? "on" : ""}" data-action="go('${k}')">${icon(k)}${k === "Graph" ? "Graph view" : k}</button>`).join("")}<div class=label>Life domains<button aria-label="New domain" data-action="edit(0)">${icon("plus")}</button></div>${data
       .filter((a) => !a.t)
       .map(
         (a) =>
@@ -269,27 +371,33 @@ function render() {
         "",
       )}<div style="min-height:25px"></div><div class=profile><button class="avatar" aria-label="Profile and appearance" title="Profile and appearance" data-action="profileSettings()">${avatar(readProfile(workspace.profile).photo)}</button>Workspace<button aria-label="Workspace settings" data-action="settings()">•••</button></div>`;
   $("header").innerHTML =
-    `<div class=line><button class=mobile data-action="menu()">${icon("menu")}</button><b>${page === "Dashboard" ? "Dashboard" : page === "Graph" ? "Graph view" : page}</b></div><div class=line><button aria-label="Search" data-action="search()">${icon("search")}</button><button class=primary data-action="edit(${page === "Goals" ? 1 : page === "Projects" ? 2 : 3},0,focusId)">${icon("plus")} New item</button></div>`;
+    `<div class=line><button class=mobile data-action="menu()">${icon("menu")}</button><b>${page === "Dashboard" ? "Dashboard" : page === "Graph" ? "Graph view" : page}</b></div><div class=line><button aria-label="Search" data-action="search()">${icon("search")}</button><button class=primary data-action="edit(${page === "Goals" ? 1 : page === "Projects" ? 2 : page === "Routines" ? 5 : 3},0,focusId)">${icon("plus")} New item</button></div>`;
   let projects = "<div class=cards>" + list(of(2), project) + "</div>",
     goals = list(of(1), goal),
-    rows = list(of(3), row);
+    rows = list(of(3), row),
+    routines = "<div class=cards>" + list(of(5), routineCard) + "</div>";
   if (page === "Dashboard") {
-    let arr = tasks().filter((a) => a.t === 3 && a.date === today && !done(a));
+    let arr = tasks().filter(
+      (a) => a.t === 3 && onDate(a, today) && checkStatus(a, today) !== 2,
+    );
     view.innerHTML = `<section class=hero>${art()}<div><span class=date>${day(today).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</span><h1>Welcome back!</h1><p>You have <b>${arr.length} task${arr.length === 1 ? "" : "s"}</b> left for today.</p></div></section><div class=grid>${agenda()}<div class=box>${heading("Goal progress", "go('Goals')", "View all →")}${list(
       of(1)
         .sort((a, b) => done(a) - done(b))
         .slice(0, 4),
       goal,
     )}</div></div><div class=section>${heading("Projects", "go('Projects')", "View all →")}</div>${projects}`;
-  } else if (f) {
+  } else if (f?.t === 5) view.innerHTML = routineDetail(f);
+  else if (page === "Routines") view.innerHTML = routines;
+  else if (f) {
     view.innerHTML =
       `<div class=box>${heading(f.name, "edit(" + f.t + "," + f.id + ")", "Edit")}${f.p ? `<button class=link data-action="openItem(${f.p})">↑ ${esc(by(f.p).name)}</button>` : ""}${f.t === 1 ? goal(f) : ""}</div>` +
-      ["", "Goals", "Projects", "Tasks"]
-        .map((k, i) =>
-          i > f.t
-            ? `<div class=section>${heading(k, "edit(" + i + ",0,focusId)", "＋ Add")}</div>${i === 2 ? projects : "<div class=box>" + (i === 1 ? goals : rows) + "</div>"}`
-            : "",
-        )
+      [1, 2, 5, 3]
+        .map((i) => {
+          const k = types[i] + "s";
+          return canLink(i, f.t)
+            ? `<div class=section>${heading(k, "edit(" + i + ",0,focusId)", "＋ Add")}</div>${i === 5 ? routines : i === 2 ? projects : "<div class=box>" + (i === 1 ? goals : rows) + "</div>"}`
+            : "";
+        })
         .join("");
   } else if (page === "Graph") graph();
   else if (page === "Kanban")
@@ -299,9 +407,9 @@ function render() {
         .map(
           (s, i) =>
             `<section class=board data-column="${i}"><h2>${s}</h2>${list(
-              of(3).filter((a) => a.status === i),
+              of(3).filter((a) => checkStatus(a) === i),
               (a) =>
-                `<div class=box draggable=true data-task="${a.id}"event.dataTransfer.setData('text/plain','${a.id}')">${domain(a).t === 0 ? badge(domain(a)) : ""}${row(a).replace(badge(domain(a)), "")}<select aria-label="Move task" data-change="move(${a.id},this.value)">${options(statuses, i)}</select></div>`,
+                `<div class=box draggable=true data-task="${a.id}">${domain(a).t === 0 ? badge(domain(a)) : ""}${row(a).replace(badge(domain(a)), "")}<select aria-label="Move task" data-change="move(${a.id},this.value)">${options(statuses, i)}</select></div>`,
             )}</section>`,
         )
         .join("") +
@@ -328,18 +436,32 @@ function show(html) {
 }
 function openItem(id) {
   let a = by(id);
-  if (a.t < 3) go(types[a.t], id);
+  if (a.t < 3 || a.t === 5) go(types[a.t], id);
   else edit(a.t, id);
 }
-function edit(t, id = 0, p = 0) {
-  let a = by(id) || { p, date: selected, status: 0 },
-    parents = data.filter((b) => (t === 4 ? b.t === 3 : b.t < t));
+function edit(t, id = 0, p = 0, seed = {}) {
+  let a = by(id) || {
+      p,
+      date: t === 1 || t === 2 ? "" : selected,
+      status: 0,
+      ...seed,
+    },
+    parents = data.filter((b) => canLink(t, b.t));
   show(`<form>${heading(id ? "Edit " + types[t] : "Create new", "closeDialog()", "✕")}${id ? "" : `<label>Type<select data-change="edit(+this.value,0,${p})">${options(types, t)}</select></label>`}<label>Name<input required maxlength=100 name=title value="${esc(a.name)}" autofocus></label>
-${t ? `<label>Linked to<select name=parent required>${t === 4 ? '<option value="">Choose a task</option>' : "<option value=0>None</option>"}${parents.map((b) => `<option value="${b.id}" ${b.id === a.p ? "selected" : ""}>${types[b.t]} · ${esc(b.name)}</option>`).join("")}</select></label>` : `<label>Color<input style="height:48px" type=color name=color value="${a.color || colors[0]}"></label>`}
+${t ? `<label>Linked to<select name=parent required>${t === 4 ? '<option value="">Choose a task</option>' : "<option value=0>None</option>"}${parents.map((b) => `<option value="${b.id}" ${b.id === a.p ? "selected" : ""}>${types[b.t]} · ${esc(b.name)}${b.p && domain(b).t === 0 ? " · " + esc(domain(b).name) : ""}</option>`).join("")}</select></label>` : `<label>Color<input style="height:48px" type=color name=color value="${a.color || colors[0]}"></label>`}
 ${t === 1 || t === 2 ? `<label>Custom color<select name=shade><option value="">Inherit</option>${[...new Set([a.color, ...colors].filter(Boolean))].map((c) => `<option ${a.color === c ? "selected" : ""}>${c}</option>`).join("")}</select></label>` : ""}${t === 1 ? `<div class=line><label>Current<input type=number min=0 required name=count value="${a.count || 0}"></label><label>Target<input type=number min=1 required name=target value="${a.target || 10}"></label></div><label>Unit<input name=unit maxlength=32 placeholder="books, sessions…" value="${esc(a.unit)}"></label>` : ""}
-${t >= 3 ? `<div class=line><label>Date<input type=date name=date value="${esc(a.date)}"></label><label>Start<input type=time name=time value="${esc(a.time)}"></label><label>End<input type=time name=end value="${esc(a.end)}"></label></div><label>Status<select name=status>${options(statuses, a.status)}</select></label>` : ""}
+${t === 5 ? `<label>Repeat<select name=repeat>${periods.map((x) => `<option ${a.repeat === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>` : ""}${t > 0 ? `<div id="scheduleFields" class=line><label>${t === 5 ? "Starts" : "Date"}<input type=date name=date ${t === 5 ? "required" : ""} value="${esc(a.date)}"></label><label>Start<input type=time name=time value="${esc(a.time)}"></label><label>End<input type=time name=end value="${esc(a.end)}"></label></div>` : ""}${t === 3 || t === 4 ? `<label>Status<select name=status>${options(statuses, checkStatus({ ...a, t }))}</select></label>` : ""}
 <div class=between>${id ? `<button type=button class=danger data-action="removeItem(${id})">Delete</button>` : "<span></span>"}<button class=primary>Save ${types[t].toLowerCase()}</button></div></form>${id && t === 3 ? `<div class=section>${heading("Subtasks", "edit(4,0," + id + ")", "＋ Add")}</div>${children(id).map(row).join("")}` : ""}${t === 4 && a.p ? `<button data-action="openItem(${a.p})">↑ Parent task</button>` : ""}`);
   modal.querySelector("form button").type = "button";
+  const parentField = $("form [name=parent]");
+  if (t === 3 || t === 4) {
+    const updateSchedule = () => {
+      const routine = routineFor({ p: +parentField.value, t });
+      $("#scheduleFields").style.display = routine ? "none" : "";
+    };
+    parentField.onchange = updateSchedule;
+    updateSchedule();
+  }
   $("form").onsubmit = (e) => {
     e.preventDefault();
     let v = Object.fromEntries(new FormData(e.target));
@@ -363,13 +485,21 @@ ${t >= 3 ? `<div class=line><label>Date<input type=date name=date value="${esc(a
     if (!t) Object.assign(a, { color: v.color, symbol: a.symbol || "Goals" });
     if (t === 1)
       Object.assign(a, { count: +v.count, target: +v.target, unit: v.unit });
+    if (t > 0)
+      Object.assign(
+        a,
+        routineFor(a)
+          ? { date: "", time: "", end: "" }
+          : { date: v.date, time: v.time, end: v.end },
+      );
+    if (t === 5) a.repeat = v.repeat;
     if (!id) data.push(a);
-    if (t >= 3) {
-      Object.assign(a, { date: v.date, time: v.time, end: v.end });
+    if (t === 3 || t === 4) {
+      a.status ??= 0;
       move(a.id, v.status);
     } else save();
     if (t === 4) openItem(a.p);
-    else if (!id && t < 3) openItem(a.id);
+    else if (!id && (t < 3 || t === 5)) openItem(a.id);
     else if (
       !id &&
       t === 3 &&
@@ -381,6 +511,7 @@ ${t >= 3 ? `<div class=line><label>Date<input type=date name=date value="${esc(a
         "Project",
         "Goal",
         "Domain",
+        "Routine",
       ].includes(page)
     )
       go("Tasks");
@@ -598,10 +729,307 @@ systemTheme.addEventListener("change", () => {
   if (workspace) applyTheme(readProfile(workspace.profile));
 });
 
+let calendarToken;
+const eventsURL =
+  "https://www.googleapis.com/calendar/v3/calendars/primary/events";
+const calendarIntent = "sanity-calendar-connect";
+async function calendarRequest(path, options = {}) {
+  const response = await fetch(eventsURL + path, {
+    ...options,
+    cache: "no-store",
+    redirect: "error",
+    headers: {
+      ...options.headers,
+      Authorization: "Bearer " + calendarToken,
+      "Content-Type": "application/json",
+    },
+  });
+  if (response.status === 401 || response.status === 403) {
+    calendarToken = null;
+    throw Error(
+      "Reconnect Google Calendar and grant event access. Check Calendar API setup.",
+    );
+  }
+  if (response.status === 409)
+    throw Error("Already on Google Calendar. Refresh the list to update it.");
+  if (response.status === 412)
+    throw Error("This event changed. Refresh before updating it.");
+  if (!response.ok)
+    throw Error("Calendar request failed. Refresh and try again.");
+  return response.json();
+}
+function eventBody(task) {
+  const next = dateKey(day(task.date, 1));
+  if (!task.time)
+    return {
+      summary: task.name,
+      start: { date: task.date },
+      end: { date: next },
+    };
+  const start = new Date(task.date + "T" + task.time);
+  const end = task.end
+    ? new Date(task.date + "T" + task.end)
+    : new Date(+start + 3600000);
+  return {
+    summary: task.name,
+    start: { dateTime: start.toISOString() },
+    end: { dateTime: end.toISOString() },
+  };
+}
+function googleCalendar() {
+  const connected = !!calendarToken;
+  show(
+    heading("Google Calendar", "closeDialog()", "✕") +
+      `<section id="google">
+ <p>${connected ? "Primary calendar · 31 days from " + selected : "Connect the Google account you use for Sanity. Choose events to copy into Sanity or send scheduled tasks to your primary calendar."}</p>
+ <button class="primary" id="connectCalendar">${connected ? "Refresh" : "Connect Google Calendar"}</button>
+ ${connected ? '<button id="disconnect">Disconnect</button>' : ""}
+ <p role="status"></p><div id="calendarList"></div></section>`,
+  );
+  const panel = $("#google"),
+    list = $("#calendarList"),
+    message = $("#google p[role]");
+  const button = $("#connectCalendar");
+  const live = () => panel.isConnected && modal.open && workspace && !stopped;
+  if (!connected) {
+    button.onclick = async () => {
+      if (!navigator.onLine || busy || workspace.dirty) {
+        message.textContent = "Sync your changes before connecting.";
+        return;
+      }
+      sessionStorage.setItem(
+        calendarIntent,
+        JSON.stringify({ owner, selected, at: Date.now() }),
+      );
+      const { error } = await auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          scopes: "https://www.googleapis.com/auth/calendar.events.owned",
+          redirectTo: location.origin + "/Sanity/",
+          queryParams: { prompt: "consent" },
+        },
+      });
+      if (error) message.textContent = "Could not start Google authorization.";
+    };
+    return;
+  }
+  $("#disconnect").onclick = () => {
+    calendarToken = null;
+    googleCalendar();
+  };
+  function add(title, label, action) {
+    const line = document.createElement("div");
+    line.className = "between";
+    const text = document.createElement("span");
+    text.textContent = title;
+    const option = document.createElement("button");
+    option.className = "link";
+    option.textContent = label;
+    option.onclick = async () => {
+      option.disabled = true;
+      try {
+        await action();
+        option.textContent = "Done";
+      } catch (error) {
+        message.textContent = error.message;
+        option.disabled = false;
+      }
+    };
+    line.append(text, option);
+    list.append(line);
+  }
+  async function refresh() {
+    button.disabled = true;
+    list.replaceChildren();
+    message.textContent = "Loading events…";
+    const end = dateKey(day(selected, 31));
+    const params = new URLSearchParams({
+      timeMin: new Date(selected + "T00:00").toISOString(),
+      timeMax: new Date(end + "T00:00").toISOString(),
+      singleEvents: "true",
+      orderBy: "startTime",
+      maxResults: "250",
+      fields: "items(id,recurringEventId,summary,start,end,etag),nextPageToken",
+    });
+    try {
+      const events = [];
+      do {
+        const result = await calendarRequest("?" + params);
+        if (!live()) return;
+        events.push(...(result.items || []));
+        if (!result.nextPageToken) break;
+        params.set("pageToken", result.nextPageToken);
+      } while (true);
+      message.textContent =
+        "Choose a type and parent before importing. Timed exports default to one hour.";
+      const scheduled = scheduledItems()
+        .filter((x) => x.date < end && (x.date >= selected || x.t === 5))
+        .sort((a, b) => a.date.localeCompare(b.date));
+      const eventId = (t) =>
+        "5a" + owner.replaceAll("-", "") + t.id.toString(16);
+      list.innerHTML = `<h3>Google events</h3><label>Import as<select id="importType"><option value="3">Task</option><option value="5">Routine</option><option value="2">Project</option><option value="1">Goal</option></select></label><label>Life domain or parent<select id="destination"></select></label>`;
+      const choose = () => {
+        const type = +$("#importType").value;
+        $("#destination").innerHTML =
+          "<option value=0>Unassigned</option>" +
+          data
+            .filter((x) => canLink(type, x.t))
+            .map(
+              (x) =>
+                `<option value="${x.id}">${types[x.t]} · ${esc(x.name)}${x.p && domain(x).t === 0 ? " · " + esc(domain(x).name) : ""}</option>`,
+            )
+            .join("");
+      };
+      $("#importType").onchange = choose;
+      choose();
+      for (const event of events) {
+        if (
+          scheduled.some(
+            (task) => eventId(task) === (event.recurringEventId || event.id),
+          )
+        )
+          continue;
+        const start = event.start.dateTime
+          ? new Date(event.start.dateTime)
+          : null;
+        const date = start ? dateKey(start) : event.start.date;
+        const time = start ? start.toTimeString().slice(0, 5) : "";
+        const finish = event.end?.dateTime
+          ? new Date(event.end.dateTime)
+          : null;
+        const until =
+          finish && dateKey(finish) === date
+            ? finish.toTimeString().slice(0, 5)
+            : "";
+        const name = (event.summary || "Busy").trim().slice(0, 100) || "Busy";
+        if (
+          scheduled.some(
+            (task) =>
+              task.name === name && task.date === date && task.time === time,
+          )
+        )
+          continue;
+        add(date + " " + time + " · " + name, "Import", () => {
+          if (!live()) return;
+          const type = +$("#importType").value,
+            parent = +$("#destination").value;
+          if (type !== 3)
+            return edit(type, 0, parent, {
+              name,
+              date,
+              time,
+              end: until > time ? until : "",
+            });
+          data.push({
+            id: newId(),
+            t: 3,
+            p: parent,
+            name,
+            date,
+            time,
+            end: until > time ? until : "",
+            status: 0,
+          });
+          save();
+        });
+      }
+      if (!list.querySelector("button"))
+        list.insertAdjacentHTML(
+          "beforeend",
+          "<p>No new events in this range.</p>",
+        );
+      list.insertAdjacentHTML("beforeend", "<h3>Scheduled in Sanity</h3>");
+      if (!scheduled.length)
+        list.insertAdjacentHTML(
+          "beforeend",
+          "<p>No items scheduled in this range.</p>",
+        );
+      for (const task of scheduled) {
+        const id = eventId(task);
+        const existing = events.find(
+          (x) => (x.recurringEventId || x.id) === id,
+        );
+        add(
+          task.date +
+            " " +
+            (task.time || "") +
+            " · " +
+            task.name +
+            " · " +
+            types[task.t] +
+            (domain(task).t === 0 ? " · " + domain(task).name : ""),
+          existing ? "Update Google" : "Send to Google",
+          async () => {
+            const body = eventBody(task);
+            body.extendedProperties = {
+              private: {
+                sanityType: types[task.t],
+                sanityDomain: domain(task).t === 0 ? domain(task).name : "",
+              },
+            };
+            if (task.t === 5) {
+              if (task.repeat === "Weekdays" && !occurs(task, task.date)) {
+                const firstWeekday = dateKey(
+                  day(task.date, day(task.date).getDay() === 6 ? 2 : 1),
+                );
+                Object.assign(body, eventBody({ ...task, date: firstWeekday }));
+              }
+              const rules = {
+                Daily: "DAILY",
+                Weekly: "WEEKLY",
+                Monthly:
+                  "MONTHLY;BYMONTHDAY=" +
+                  day(task.date).getDate() +
+                  ",-1;BYSETPOS=1",
+                Weekdays: "WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+              };
+              body.recurrence = ["RRULE:FREQ=" + rules[task.repeat]];
+              if (task.time)
+                body.start.timeZone = body.end.timeZone =
+                  Intl.DateTimeFormat().resolvedOptions().timeZone;
+            }
+            if (existing) {
+              if (
+                !confirm(
+                  "Replace the Google event title and time? Routine changes apply to the entire series.",
+                )
+              )
+                throw Error("Update cancelled.");
+              await calendarRequest("/" + id, {
+                method: "PATCH",
+                headers: {
+                  "If-Match": existing.recurringEventId
+                    ? (await calendarRequest("/" + id)).etag
+                    : existing.etag,
+                },
+                body: JSON.stringify(body),
+              });
+            } else
+              await calendarRequest("", {
+                method: "POST",
+                body: JSON.stringify({ ...body, id }),
+              });
+          },
+        );
+      }
+    } catch (error) {
+      message.textContent = error.message;
+      if (!calendarToken) {
+        button.textContent = "Reconnect";
+        button.onclick = googleCalendar;
+      }
+    } finally {
+      button.disabled = false;
+    }
+  }
+  button.onclick = refresh;
+  refresh();
+}
+
 function settings() {
   show(
     heading("Workspace", "closeDialog()", "✕") +
-      '<p>Changes sync to your account.</p><button data-action="profileSettings()">Profile & appearance</button><button data-action="backup()">Export JSON</button><button data-action="importFile()">Import JSON</button><button data-action="logout()">Sign out</button><br><button class=danger data-action="clearAll()">Clear workspace</button>',
+      '<p>Changes sync to your account.</p><button data-action="tour()">Replay tour</button><button data-action="googleCalendar()">Google Calendar</button><button data-action="profileSettings()">Profile & appearance</button><button data-action="backup()">Export JSON</button><button data-action="importFile()">Import JSON</button><button data-action="logout()">Sign out</button><br><button class=danger data-action="clearAll()">Clear workspace</button>',
   );
 }
 function clearAll() {
@@ -821,6 +1249,7 @@ function entry(message, loading = false) {
 
 function lock(message) {
   delete document.documentElement.dataset.theme;
+  calendarToken = null;
   stopped = true;
   workspace = null;
   data = [];
@@ -893,7 +1322,8 @@ function applyRemote(remote) {
   data = structuredClone(remote.items);
   if (!by(focusId)) {
     focusId = 0;
-    if (["Goal", "Domain", "Project"].includes(page)) page = "Dashboard";
+    if (["Goal", "Domain", "Project", "Routine"].includes(page))
+      page = "Dashboard";
   }
   render();
 }
@@ -1002,7 +1432,20 @@ async function start() {
   const code = params.get("code");
   history.replaceState(null, "", "/Sanity/");
   if (code) {
-    const { error } = await auth.exchangeCodeForSession(code);
+    const { data: exchange, error } = await auth.exchangeCodeForSession(code);
+    const intent = sessionStorage.getItem(calendarIntent);
+    sessionStorage.removeItem(calendarIntent);
+    if (intent && exchange?.session) {
+      const request = JSON.parse(intent);
+      if (
+        request.owner === exchange.session.user.id &&
+        Date.now() - request.at < 600000
+      ) {
+        calendarToken = exchange.session.provider_token;
+        if (/^\d{4}-\d\d-\d\d$/.test(request.selected))
+          selected = request.selected;
+      }
+    }
     if (error) return gate("Sign-in expired. Retry in this browser.");
   }
   const {
@@ -1031,6 +1474,21 @@ async function start() {
     return lock("Connect to verify your session.");
   if (stopped) return;
   render();
+  if (!calendarToken) {
+    if (workspace.revision === 0 && !workspace.dirty && !data.length) {
+      data = starter(today);
+      persist();
+      render();
+    }
+    if (!localStorage.getItem(key + ":intro")) {
+      localStorage.setItem(key + ":intro", "1");
+      tour();
+    }
+  }
+  if (calendarToken) {
+    go("Calendar");
+    googleCalendar();
+  }
   if (!navigator.onLine) note("Offline · Saved locally");
   addEventListener("online", sync);
   addEventListener("offline", () => note("Offline · Saved locally"));
@@ -1059,6 +1517,16 @@ function dispatch(event, attr) {
     search,
     settings,
     profileSettings,
+    tour,
+    openDated,
+    routineDay: () => {
+      if (target.value) {
+        selected = target.value;
+        render();
+      }
+    },
+
+    googleCalendar,
     clearAll,
     removeItem,
     logout,
@@ -1115,24 +1583,21 @@ document.addEventListener("drop", (e) => {
     move(+dragging, +column.dataset.column);
   }
 });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js");
+
+import { watchUpdates, startEditor } from "./updates.js";
+
+let initialized = false;
+const readyToSwitch = () => initialized && !busy && !modal.open && !dragging;
+watchUpdates(readyToSwitch);
 entry("Opening your workspace…", true);
-navigator.locks.request(
-  "sanity-editor",
-  { ifAvailable: true },
-  async (lease) => {
-    if (!lease)
-      return lock("Sanity is open in another tab. Close it, then reload.");
+startEditor(
+  async () => {
     try {
       await start();
-    } catch {
-      lock("Could not open workspace. Check browser storage or reconnect.");
+    } finally {
+      initialized = true;
     }
-    await new Promise((resolve) =>
-      addEventListener("pagehide", resolve, { once: true }),
-    );
   },
+  lock,
+  readyToSwitch,
 );
-addEventListener("pageshow", (e) => {
-  if (e.persisted) location.reload();
-});
