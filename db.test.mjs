@@ -108,6 +108,51 @@ test("RLS and revision checks in embedded PostgreSQL", async (t) => {
   assert.equal(original[0].revision, 1);
   assert.equal(original[0].profile.mode, "dark");
   assert.equal(original[0].owner_id, first);
+  await db.exec(`reset role; create role service_role;create schema vault;
+create table vault.secrets(id uuid primary key default gen_random_uuid(),decrypted_secret text);
+create view vault.decrypted_secrets as select * from vault.secrets;
+create function vault.create_secret(text) returns uuid language sql as $$ insert into vault.secrets(decrypted_secret) values ($1) returning id $$;`);
+  await db.exec(readFileSync("calendar.sql", "utf8"));
+  const job = async (action, fields = {}) =>
+    (
+      await db.query("select public.calendar_job($1,$2) as result", [
+        action,
+        JSON.stringify({ owner: first, ...fields }),
+      ])
+    ).rows[0].result;
+  await db.exec("set role anon");
+  await assert.rejects(() => job("start"), /permission denied/);
+  await db.exec("reset role;set role authenticated");
+  await assert.rejects(() => job("start"), /permission denied/);
+  await db.exec("reset role;set role service_role");
+  const data = { refresh: "test-refresh", zone: "UTC", subject: "a" };
+  await assert.rejects(() => job("connect", { ...data, subject: "b" }));
+  await job("connect", data);
+  const lease = await job("start");
+  assert.equal(lease.refresh, data.refresh);
+  assert.equal(await job("start"), null);
+  assert.equal(await job("finish", { ...lease, revision: 0 }), false);
+  const retry = await job("start");
+  assert.equal(
+    await job("finish", {
+      ...retry,
+      items: [{ id: 1, t: 3, p: 0, status: 0, name: "From Google" }],
+    }),
+    true,
+  );
+  await db.exec("reset role;set role authenticated");
+  assert.equal((await read()).rows[0].revision, 2);
+  const status = async () =>
+    (await db.query("select calendar_status() as state")).rows[0].state;
+  assert.equal((await status()).connected, true);
+  assert.ok(!JSON.stringify(await status()).includes(data.refresh));
+  await db.exec("set test.uid='" + other + "'");
+  assert.equal(await status(), null);
+  await db.exec("reset role;set role service_role");
+  await job("disconnect");
+  assert.equal(await job("start"), null);
+  await db.exec("reset role");
+  assert.equal((await db.query("select * from vault.secrets")).rows.length, 0);
   await db.exec("reset role");
 });
 import { starter, occurs } from "./features.js";
