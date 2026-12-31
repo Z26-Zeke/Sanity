@@ -15,4 +15,4 @@ select net.http_post(
  headers:='{"Content-Type":"application/json"}'::jsonb,
  body:=jsonb_build_object('ticket',ticket),timeout_milliseconds:=95000
 ) from pending;
-$job$;
+$job$);

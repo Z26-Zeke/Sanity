@@ -70,9 +70,23 @@ test("login, task, goal, calendar and offline shell", async (t) => {
       },
     ],
   };
-  let registrations = 0;
+  let registrations = 0,
+    connected = false;
   await page.route("https://*.supabase.co/**", async (route) => {
     const req = route.request();
+    if (req.url().endsWith("/rpc/calendar_status"))
+      return route.fulfill({
+        json: connected
+          ? { connected: true, last: new Date().toISOString() }
+          : {},
+      });
+    if (req.url().endsWith("/functions/v1/calendar-sync")) {
+      const args = req.postDataJSON();
+      if (args.action === "connect")
+        connected = args.refresh === "mock-google-refresh";
+      if (args.action === "disconnect") connected = false;
+      return route.fulfill({ json: { synced: true } });
+    }
     if (req.url().includes("/auth/v1/token"))
       return route.fulfill({
         json: {
@@ -81,6 +95,7 @@ test("login, task, goal, calendar and offline shell", async (t) => {
           expires_in: 3600,
           token_type: "bearer",
           provider_token: "test-calendar",
+          provider_refresh_token: "mock-google-refresh",
           user: { id: owner },
         },
       });
@@ -219,7 +234,9 @@ test("login, task, goal, calendar and offline shell", async (t) => {
   assert.equal(await page.locator("article .check.done").count(), 1);
 
   await click("Calendar");
-  await click("Google Calendar");
+  await page.locator(".controls .calendar-connect svg").waitFor();
+  if (process.env.PREVIEW) await page.screenshot({ path: "calendar.png" });
+  await click("Sync Google Calendar");
   await page.locator("#connectCalendar").waitFor();
   await page.keyboard.press("Escape");
   await page.evaluate((id) => {
@@ -232,56 +249,33 @@ test("login, task, goal, calendar and offline shell", async (t) => {
       JSON.stringify("test"),
     );
   }, owner);
-  await page.route("https://www.googleapis.com/**", async (route) => {
-    assert.equal(
-      route.request().headers().authorization,
-      "Bearer test-calendar",
-    );
-    if (route.request().method() === "POST") {
-      exported = route.request().postDataJSON();
-      return route.fulfill({ json: exported });
-    }
-    await route.fulfill({
-      json: {
-        items: [
-          {
-            id: "abc",
-            summary: "Lunch",
-            start: { date: "2027-01-02" },
-            end: { date: "2027-01-03" },
-          },
-        ],
-      },
-    });
-  });
-  let exported;
+
   await page.goto(url + "?code=mock");
-  await click("Send to Google");
-  await page.getByText("Done", { exact: true }).last().waitFor();
-  assert.equal(exported.summary, "Morning walk");
+  await page.locator("#disconnect").waitFor();
   assert.equal(
     await page.evaluate(() =>
-      localStorage.getItem("sanity-auth-v1").includes("test-calendar"),
+      /test-calendar|mock-google-refresh/.test(
+        localStorage.getItem("sanity-auth-v1"),
+      ),
     ),
     false,
   );
-
-  await page
-    .locator("#calendarList .between")
-    .filter({ hasText: "Weekly routine" })
-    .getByRole("button")
-    .click();
-  await page
-    .locator("#calendarList .between")
-    .filter({ hasText: "Weekly routine" })
-    .getByText("Done")
-    .waitFor();
-  assert.equal(exported.recurrence[0], "RRULE:FREQ=WEEKLY");
-  assert.equal(exported.extendedProperties.private.sanityDomain, "Books");
-  await page.locator("#destination").selectOption("1");
-  await click("Import");
-  await page.getByText("Synced", { exact: true }).waitFor();
-  assert.ok(row.items.some((i) => i.name === "Lunch" && i.p === 1));
+  await page.keyboard.press("Escape");
+  await click("Tasks");
+  const synced = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/functions/v1/calendar-sync") &&
+      r.request().postDataJSON().action === "sync",
+  );
+  await click("Toggle completion");
+  await synced;
+  await page.reload();
+  await click("Calendar");
+  await click("Sync Google Calendar");
+  await click("Disconnect");
+  await page.getByText(/Disconnected. Existing/).waitFor();
+  assert.equal(connected, false);
+  await page.keyboard.press("Escape");
   await click("Dashboard");
   const second = await page.context().newPage();
   await second.goto(url);

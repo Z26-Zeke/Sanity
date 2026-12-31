@@ -152,7 +152,7 @@ function tour() {
     [
       "Calendar",
       "Plan your time",
-      "Switch between day, week, month and year. Google Calendar imports can go straight into a domain, project, goal or routine.",
+      "Switch between day, week, month and year. Connect Google Calendar for automatic updates. Open a synced item to choose its life domain or parent.",
     ],
   ];
   let index = 0;
@@ -319,7 +319,7 @@ function calendar() {
     body =
       list(events(selected), row) +
       '<button class=link data-action="edit(3)">＋ Schedule task</button>';
-  return `<div class=box><div class="between controls"><button class=link data-action="googleCalendar()">Google Calendar</button><div class=line><button data-action="advance(-1)">‹</button><h2>${title}</h2><button data-action="advance(1)">›</button></div><button data-action="jump(today,mode)">Today</button><div>${["Day", "Week", "Month", "Year"].map((m) => `<button class="${m === mode ? "primary" : ""}" data-action="jump(selected,'${m}')">${m}</button>`).join("")}</div></div>${body}</div>`;
+  return `<div class=box><div class="between controls"><div class=line><button data-action="advance(-1)">‹</button><h2>${title}</h2><button data-action="advance(1)">›</button></div><button data-action="jump(today,mode)">Today</button><button class="calendar-connect ${calendarConnection?.connected ? "connected" : ""} ${calendarConnection?.notice ? "attention" : ""}" data-action="googleCalendar()" title="${esc(calendarLabel())}">${googleIcon}Sync Google Calendar</button><div>${["Day", "Week", "Month", "Year"].map((m) => `<button class="${m === mode ? "primary" : ""}" data-action="jump(selected,'${m}')">${m}</button>`).join("")}</div></div>${body}</div>`;
 }
 
 function project(a) {
@@ -519,7 +519,13 @@ ${t === 5 ? `<label>Repeat<select name=repeat>${periods.map((x) => `<option ${a.
 }
 function removeItem(id) {
   let ids = [id, ...desc(id).map((b) => b.id)];
-  if (confirm("Delete this item and " + (ids.length - 1) + " linked items?")) {
+  if (
+    confirm(
+      "Delete this item and " +
+        (ids.length - 1) +
+        " linked items? Synced events will also be deleted from Google Calendar.",
+    )
+  ) {
     data = data.filter((a) => !ids.includes(a.id));
     go("Dashboard");
     save();
@@ -729,311 +735,128 @@ systemTheme.addEventListener("change", () => {
   if (workspace) applyTheme(readProfile(workspace.profile));
 });
 
-let calendarToken;
-const eventsURL =
-  "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 const calendarIntent = "sanity-calendar-connect";
-async function calendarRequest(path, options = {}) {
-  const response = await fetch(eventsURL + path, {
-    ...options,
-    cache: "no-store",
-    redirect: "error",
-    headers: {
-      ...options.headers,
-      Authorization: "Bearer " + calendarToken,
-      "Content-Type": "application/json",
-    },
-  });
-  if (response.status === 401 || response.status === 403) {
-    calendarToken = null;
-    throw Error(
-      "Reconnect Google Calendar and grant event access. Check Calendar API setup.",
-    );
+let calendarConnection = null;
+let calendarTimer;
+let calendarConnecting = false;
+
+function calendarLabel() {
+  if (!calendarConnection?.connected) return "Sync Google Calendar";
+  if (calendarConnection.notice) return calendarConnection.notice;
+  if (calendarConnection.running) return "Syncing Google Calendar…";
+  return calendarConnection.last
+    ? "Last synced " + new Date(calendarConnection.last).toLocaleString()
+    : "Waiting for first sync";
+}
+async function readCalendarStatus() {
+  const { data: state, error } = await client.rpc("calendar_status");
+  if (stopped || error) return false;
+  calendarConnection = state;
+  const control = $(".calendar-connect");
+  if (control) {
+    control.title = calendarLabel();
+    control.classList.toggle("connected", !!state?.connected);
+    control.classList.toggle("attention", !!state?.notice);
   }
-  if (response.status === 409)
-    throw Error("Already on Google Calendar. Refresh the list to update it.");
-  if (response.status === 412)
-    throw Error("This event changed. Refresh before updating it.");
-  if (!response.ok)
-    throw Error("Calendar request failed. Refresh and try again.");
-  return response.json();
+  return true;
 }
-function eventBody(task) {
-  const next = dateKey(day(task.date, 1));
-  if (!task.time)
-    return {
-      summary: task.name,
-      start: { date: task.date },
-      end: { date: next },
-    };
-  const start = new Date(task.date + "T" + task.time);
-  const end = task.end
-    ? new Date(task.date + "T" + task.end)
-    : new Date(+start + 3600000);
-  return {
-    summary: task.name,
-    start: { dateTime: start.toISOString() },
-    end: { dateTime: end.toISOString() },
-  };
+async function requestCalendar(action, fields = {}) {
+  const { error } = await client.functions.invoke("calendar-sync", {
+    body: { action, ...fields },
+  });
+  if (error) throw Error("Calendar service unavailable.");
+  await readCalendarStatus();
+  if (!stopped && !modal.open) await sync();
 }
-function googleCalendar() {
-  const connected = !!calendarToken;
+function queueCalendar() {
+  if (!calendarConnection?.connected || stopped) return;
+  clearTimeout(calendarTimer);
+  calendarTimer = setTimeout(async () => {
+    if (!stopped && navigator.onLine && !workspace?.dirty) {
+      try {
+        await requestCalendar("sync");
+      } catch {
+        await readCalendarStatus();
+      }
+    }
+  }, 2200);
+}
+async function googleCalendar(result = "") {
   show(
     heading("Google Calendar", "closeDialog()", "✕") +
       `<section id="google">
- <p>${connected ? "Primary calendar · 31 days from " + selected : "Connect the Google account you use for Sanity. Choose events to copy into Sanity or send scheduled tasks to your primary calendar."}</p>
- <button class="primary" id="connectCalendar">${connected ? "Refresh" : "Connect Google Calendar"}</button>
- ${connected ? '<button id="disconnect">Disconnect</button>' : ""}
- <p role="status"></p><div id="calendarList"></div></section>`,
+ <p role="status">Checking connection…</p>
+ <div id="calendarOptions"></div></section>`,
   );
   const panel = $("#google"),
-    list = $("#calendarList"),
-    message = $("#google p[role]");
-  const button = $("#connectCalendar");
-  const live = () => panel.isConnected && modal.open && workspace && !stopped;
-  if (!connected) {
-    button.onclick = async () => {
-      if (!navigator.onLine || busy || workspace.dirty) {
-        message.textContent = "Sync your changes before connecting.";
-        return;
-      }
-      sessionStorage.setItem(
-        calendarIntent,
-        JSON.stringify({ owner, selected, at: Date.now() }),
-      );
-      const { error } = await auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          scopes: "https://www.googleapis.com/auth/calendar.events.owned",
-          redirectTo: location.origin + "/Sanity/",
-          queryParams: { prompt: "consent" },
-        },
-      });
-      if (error) message.textContent = "Could not start Google authorization.";
-    };
+    message = panel.querySelector("p"),
+    actions = $("#calendarOptions");
+  const ready = await readCalendarStatus();
+  if (!panel.isConnected || !modal.open) return;
+  if (!ready) {
+    message.textContent =
+      "Couldn’t check the connection. Verify the Calendar setup and try again online.";
     return;
   }
-  $("#disconnect").onclick = () => {
-    calendarToken = null;
-    googleCalendar();
+  const connected = !!calendarConnection?.connected;
+  message.textContent =
+    result ||
+    (connected
+      ? calendarLabel()
+      : "Keep your primary Google calendar and Sanity up to date automatically.");
+  actions.innerHTML = `<p>Sync titles and dates for scheduled tasks, goals, projects and routines. Google events become tasks or routines in Sanity. New events are checked from 30 days ago through the next year.</p>
+ <p>Matching titles and start times can link existing items. Deleting a linked item on either side deletes its counterpart. Removing a Sanity date removes the Google event. Deleting a routine removes its entire series. Invitations and unsupported events are skipped.</p><p>Sync runs in the background, even after sign-out. Disconnect here to stop it.</p>
+ <button class="calendar-connect" id="connectCalendar">${googleIcon}${connected ? "Reconnect" : "Enable two-way sync"}</button>
+ ${connected ? '<button id="disconnect">Disconnect</button>' : ""}`;
+  $("#connectCalendar").onclick = async () => {
+    if (!navigator.onLine || busy || workspace.dirty) {
+      message.textContent = "Wait until Sanity has saved your changes.";
+      return;
+    }
+    calendarConnecting = true;
+    sessionStorage.setItem(
+      calendarIntent,
+      JSON.stringify({ owner, selected, at: Date.now() }),
+    );
+    const { error } = await auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        scopes: "https://www.googleapis.com/auth/calendar.events.owned",
+        redirectTo: location.origin + "/Sanity/",
+        queryParams: { prompt: "consent", access_type: "offline" },
+      },
+    });
+    if (error) {
+      calendarConnecting = false;
+      sessionStorage.removeItem(calendarIntent);
+      message.textContent = "Could not start Google authorization.";
+    }
   };
-  function add(title, label, action) {
-    const line = document.createElement("div");
-    line.className = "between";
-    const text = document.createElement("span");
-    text.textContent = title;
-    const option = document.createElement("button");
-    option.className = "link";
-    option.textContent = label;
-    option.onclick = async () => {
-      option.disabled = true;
+  if (connected)
+    $("#disconnect").onclick = async () => {
+      clearTimeout(calendarTimer);
       try {
-        await action();
-        option.textContent = "Done";
-      } catch (error) {
-        message.textContent = error.message;
-        option.disabled = false;
+        await requestCalendar("disconnect");
+        if (panel.isConnected && modal.open)
+          googleCalendar("Disconnected. Existing items have been kept.");
+      } catch {
+        message.textContent = "Could not disconnect. Try again online.";
       }
     };
-    line.append(text, option);
-    list.append(line);
-  }
-  async function refresh() {
-    button.disabled = true;
-    list.replaceChildren();
-    message.textContent = "Loading events…";
-    const end = dateKey(day(selected, 31));
-    const params = new URLSearchParams({
-      timeMin: new Date(selected + "T00:00").toISOString(),
-      timeMax: new Date(end + "T00:00").toISOString(),
-      singleEvents: "true",
-      orderBy: "startTime",
-      maxResults: "250",
-      fields: "items(id,recurringEventId,summary,start,end,etag),nextPageToken",
-    });
-    try {
-      const events = [];
-      do {
-        const result = await calendarRequest("?" + params);
-        if (!live()) return;
-        events.push(...(result.items || []));
-        if (!result.nextPageToken) break;
-        params.set("pageToken", result.nextPageToken);
-      } while (true);
-      message.textContent =
-        "Choose a type and parent before importing. Timed exports default to one hour.";
-      const scheduled = scheduledItems()
-        .filter((x) => x.date < end && (x.date >= selected || x.t === 5))
-        .sort((a, b) => a.date.localeCompare(b.date));
-      const eventId = (t) =>
-        "5a" + owner.replaceAll("-", "") + t.id.toString(16);
-      list.innerHTML = `<h3>Google events</h3><label>Import as<select id="importType"><option value="3">Task</option><option value="5">Routine</option><option value="2">Project</option><option value="1">Goal</option></select></label><label>Life domain or parent<select id="destination"></select></label>`;
-      const choose = () => {
-        const type = +$("#importType").value;
-        $("#destination").innerHTML =
-          "<option value=0>Unassigned</option>" +
-          data
-            .filter((x) => canLink(type, x.t))
-            .map(
-              (x) =>
-                `<option value="${x.id}">${types[x.t]} · ${esc(x.name)}${x.p && domain(x).t === 0 ? " · " + esc(domain(x).name) : ""}</option>`,
-            )
-            .join("");
-      };
-      $("#importType").onchange = choose;
-      choose();
-      for (const event of events) {
-        if (
-          scheduled.some(
-            (task) => eventId(task) === (event.recurringEventId || event.id),
-          )
-        )
-          continue;
-        const start = event.start.dateTime
-          ? new Date(event.start.dateTime)
-          : null;
-        const date = start ? dateKey(start) : event.start.date;
-        const time = start ? start.toTimeString().slice(0, 5) : "";
-        const finish = event.end?.dateTime
-          ? new Date(event.end.dateTime)
-          : null;
-        const until =
-          finish && dateKey(finish) === date
-            ? finish.toTimeString().slice(0, 5)
-            : "";
-        const name = (event.summary || "Busy").trim().slice(0, 100) || "Busy";
-        if (
-          scheduled.some(
-            (task) =>
-              task.name === name && task.date === date && task.time === time,
-          )
-        )
-          continue;
-        add(date + " " + time + " · " + name, "Import", () => {
-          if (!live()) return;
-          const type = +$("#importType").value,
-            parent = +$("#destination").value;
-          if (type !== 3)
-            return edit(type, 0, parent, {
-              name,
-              date,
-              time,
-              end: until > time ? until : "",
-            });
-          data.push({
-            id: newId(),
-            t: 3,
-            p: parent,
-            name,
-            date,
-            time,
-            end: until > time ? until : "",
-            status: 0,
-          });
-          save();
-        });
-      }
-      if (!list.querySelector("button"))
-        list.insertAdjacentHTML(
-          "beforeend",
-          "<p>No new events in this range.</p>",
-        );
-      list.insertAdjacentHTML("beforeend", "<h3>Scheduled in Sanity</h3>");
-      if (!scheduled.length)
-        list.insertAdjacentHTML(
-          "beforeend",
-          "<p>No items scheduled in this range.</p>",
-        );
-      for (const task of scheduled) {
-        const id = eventId(task);
-        const existing = events.find(
-          (x) => (x.recurringEventId || x.id) === id,
-        );
-        add(
-          task.date +
-            " " +
-            (task.time || "") +
-            " · " +
-            task.name +
-            " · " +
-            types[task.t] +
-            (domain(task).t === 0 ? " · " + domain(task).name : ""),
-          existing ? "Update Google" : "Send to Google",
-          async () => {
-            const body = eventBody(task);
-            body.extendedProperties = {
-              private: {
-                sanityType: types[task.t],
-                sanityDomain: domain(task).t === 0 ? domain(task).name : "",
-              },
-            };
-            if (task.t === 5) {
-              if (task.repeat === "Weekdays" && !occurs(task, task.date)) {
-                const firstWeekday = dateKey(
-                  day(task.date, day(task.date).getDay() === 6 ? 2 : 1),
-                );
-                Object.assign(body, eventBody({ ...task, date: firstWeekday }));
-              }
-              const rules = {
-                Daily: "DAILY",
-                Weekly: "WEEKLY",
-                Monthly:
-                  "MONTHLY;BYMONTHDAY=" +
-                  day(task.date).getDate() +
-                  ",-1;BYSETPOS=1",
-                Weekdays: "WEEKLY;BYDAY=MO,TU,WE,TH,FR",
-              };
-              body.recurrence = ["RRULE:FREQ=" + rules[task.repeat]];
-              if (task.time)
-                body.start.timeZone = body.end.timeZone =
-                  Intl.DateTimeFormat().resolvedOptions().timeZone;
-            }
-            if (existing) {
-              if (
-                !confirm(
-                  "Replace the Google event title and time? Routine changes apply to the entire series.",
-                )
-              )
-                throw Error("Update cancelled.");
-              await calendarRequest("/" + id, {
-                method: "PATCH",
-                headers: {
-                  "If-Match": existing.recurringEventId
-                    ? (await calendarRequest("/" + id)).etag
-                    : existing.etag,
-                },
-                body: JSON.stringify(body),
-              });
-            } else
-              await calendarRequest("", {
-                method: "POST",
-                body: JSON.stringify({ ...body, id }),
-              });
-          },
-        );
-      }
-    } catch (error) {
-      message.textContent = error.message;
-      if (!calendarToken) {
-        button.textContent = "Reconnect";
-        button.onclick = googleCalendar;
-      }
-    } finally {
-      button.disabled = false;
-    }
-  }
-  button.onclick = refresh;
-  refresh();
 }
 
 function settings() {
   show(
     heading("Workspace", "closeDialog()", "✕") +
-      '<p>Changes sync to your account.</p><button data-action="tour()">Replay tour</button><button data-action="googleCalendar()">Google Calendar</button><button data-action="profileSettings()">Profile & appearance</button><button data-action="backup()">Export JSON</button><button data-action="importFile()">Import JSON</button><button data-action="logout()">Sign out</button><br><button class=danger data-action="clearAll()">Clear workspace</button>',
+      '<p>Changes sync to your account.</p><button data-action="tour()">Replay tour</button><button data-action="googleCalendar()">Sync Google Calendar</button><button data-action="profileSettings()">Profile & appearance</button><button data-action="backup()">Export JSON</button><button data-action="importFile()">Import JSON</button><button data-action="logout()">Sign out</button><br><button class=danger data-action="clearAll()">Clear workspace</button>',
   );
 }
 function clearAll() {
-  if (confirm("Permanently erase ALL items, including your edits?")) {
+  if (
+    confirm(
+      "Permanently erase ALL items? This also deletes linked Google events. Disconnect first to keep those events.",
+    )
+  ) {
     data = [];
     go("Dashboard");
     save();
@@ -1114,7 +937,7 @@ function graph() {
 import { createClient } from "@supabase/supabase-js";
 import { validate, decision } from "./model.js";
 const api = "https://dhpxhsxaabbxfdboinjj.supabase.co";
-// Keep the Supabase session and verifier. Google API tokens are unnecessary.
+// Keep the Supabase session and verifier. Never persist Google credentials in browser storage.
 const sessionStorageAdapter = {
   getItem: (key) => localStorage.getItem(key),
   removeItem: (key) => localStorage.removeItem(key),
@@ -1178,7 +1001,7 @@ function restore(items) {
     !confirm(
       "Import " +
         items.length +
-        " items? This replaces the workspace on all devices. Your current list will download first.",
+        " items? This replaces the workspace on all devices. Your current list will download first. Missing linked items will be deleted on Google too.",
     )
   )
     return;
@@ -1249,7 +1072,8 @@ function entry(message, loading = false) {
 
 function lock(message) {
   delete document.documentElement.dataset.theme;
-  calendarToken = null;
+  clearTimeout(calendarTimer);
+  calendarConnection = null;
   stopped = true;
   workspace = null;
   data = [];
@@ -1376,7 +1200,7 @@ async function sync() {
           confirm(
             "Replace cloud with local version (" +
               workspace.items.length +
-              " items)?",
+              " items)? Missing linked items will also be deleted from Google Calendar.",
           )
         )
           store({ ...workspace, revision: remote.revision });
@@ -1408,6 +1232,7 @@ async function sync() {
           revision: update.data.revision,
           dirty: sent.change !== workspace.change,
         });
+        if (!workspace.dirty) queueCalendar();
       }
     }
     note(workspace.dirty ? "Sync pending" : "Synced");
@@ -1428,6 +1253,7 @@ async function sync() {
   }
 }
 async function start() {
+  let calendarRefresh, calendarError;
   const params = new URLSearchParams(location.search);
   const code = params.get("code");
   history.replaceState(null, "", "/Sanity/");
@@ -1441,7 +1267,10 @@ async function start() {
         request.owner === exchange.session.user.id &&
         Date.now() - request.at < 600000
       ) {
-        calendarToken = exchange.session.provider_token;
+        calendarRefresh = exchange.session.provider_refresh_token;
+        if (!calendarRefresh)
+          calendarError =
+            "Google did not return offline access. Reconnect and allow calendar access.";
         if (/^\d{4}-\d\d-\d\d$/.test(request.selected))
           selected = request.selected;
       }
@@ -1474,7 +1303,7 @@ async function start() {
     return lock("Connect to verify your session.");
   if (stopped) return;
   render();
-  if (!calendarToken) {
+  if (!calendarRefresh && !calendarError) {
     if (workspace.revision === 0 && !workspace.dirty && !data.length) {
       data = starter(today);
       persist();
@@ -1485,10 +1314,27 @@ async function start() {
       tour();
     }
   }
-  if (calendarToken) {
+  if (calendarRefresh || calendarError) {
+    if (calendarRefresh) {
+      calendarConnecting = true;
+      note("Connecting Calendar…");
+      try {
+        await requestCalendar("connect", {
+          refresh: calendarRefresh,
+          zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        });
+      } catch {
+        calendarError =
+          "Connection failed. Check Google permissions and Calendar service setup.";
+      } finally {
+        calendarRefresh = null;
+        calendarConnecting = false;
+      }
+    }
+    if (stopped) return;
     go("Calendar");
-    googleCalendar();
-  }
+    googleCalendar(calendarError);
+  } else if (navigator.onLine) readCalendarStatus();
   if (!navigator.onLine) note("Offline · Saved locally");
   addEventListener("online", sync);
   addEventListener("offline", () => note("Offline · Saved locally"));
@@ -1587,7 +1433,8 @@ document.addEventListener("drop", (e) => {
 import { watchUpdates, startEditor } from "./updates.js";
 
 let initialized = false;
-const readyToSwitch = () => initialized && !busy && !modal.open && !dragging;
+const readyToSwitch = () =>
+  initialized && !busy && !calendarConnecting && !modal.open && !dragging;
 watchUpdates(readyToSwitch);
 entry("Opening your workspace…", true);
 startEditor(

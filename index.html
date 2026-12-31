@@ -5,7 +5,7 @@
     content="width=device-width,initial-scale=1"
   /><meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://www.googleapis.com https://dhpxhsxaabbxfdboinjj.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'"
+    content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://dhpxhsxaabbxfdboinjj.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'"
   />
   <meta name="referrer" content="no-referrer" /><meta
     name="theme-color"
@@ -1108,16 +1108,55 @@
       gap: 14px;
       margin-top: 16px;
     }
-    #google .between {
-      border-bottom: 1px solid var(--line);
-      padding: 10px 0;
+    .calendar-connect {
+      display: inline-flex;
+      gap: 10px;
+      align-items: center;
+      min-height: 40px;
+      justify-content: center;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 9px 15px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 1px 3px #0916330a;
     }
-    #google span,
-    .welcome p {
-      overflow-wrap: anywhere;
+    .calendar-connect svg {
+      width: 18px;
+      height: 18px;
     }
-    #google .link {
-      flex: none;
+    .calendar-connect.connected:after {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #23ad85;
+    }
+    .calendar-connect.attention:after {
+      background: #cc852b;
+    }
+    .controls .calendar-connect {
+      order: 1;
+    }
+    #calendarOptions p {
+      margin: 0 0 14px;
+    }
+    #calendarOptions button {
+      margin-bottom: 8px;
+    }
+    @media (max-width: 760px) {
+      .controls .calendar-connect {
+        width: 100%;
+      }
+      .controls {
+        gap: 10px;
+      }
+      .controls .line {
+        flex: 1;
+      }
     }
 
     .tour {
